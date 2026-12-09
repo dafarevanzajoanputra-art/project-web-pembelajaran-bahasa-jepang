@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f3ead8">
+    <title>Nihongo Notebook — Belajar N5</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@400;600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="main-menu-screen">
+
+<div class="page-texture" aria-hidden="true"></div>
+
+<div class="app-shell">
+    <header class="topbar">
+        <button type="button" class="brand" data-action="home" aria-label="Kembali ke menu utama">
+            <span class="brand-stamp">N5</span>
+            <span class="brand-text">
+                <b>Nihongo</b>
+                <small>Notebook · 日本語</small>
+            </span>
+        </button>
+        <div class="topbar-actions">
+            <button type="button" class="icon-btn sound-btn" data-action="toggle-sound" aria-pressed="true" title="Matikan suara">
+                <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M11 5 6.5 9H3v6h3.5L11 19V5Z"/><path d="M15 8.5a5 5 0 0 1 0 7"/><path d="M17.5 6a8.5 8.5 0 0 1 0 12"/>
+                </svg>
+                <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M11 5 6.5 9H3v6h3.5L11 19V5Z"/><path d="m16 9 5 6"/><path d="m21 9-5 6"/>
+                </svg>
+            </button>
+            <button type="button" class="icon-btn" data-action="open-reset" title="Reset progres belajar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <main>
+        <!-- 1. MENU UTAMA -->
+        <section id="main-menu-screen" class="screen is-active">
+            <div class="home-hero">
+                <div class="hero-copy">
+                    <span class="eyebrow"><span class="eyebrow-dot"></span> Minna no Nihongo I · Edisi 2</span>
+                    <h1 class="hero-title" tabindex="-1">Belajar N5,<br><em>satu bab sehari.</em></h1>
+                    <p class="hero-desc">Buku catatan dan arcade kuis untuk menaklukkan 25 bab N5. Baca ringkasannya, jawab soalnya, lalu kumpulkan cap.</p>
+                    <div class="hero-chips">
+                        <span class="chip">25 bab</span>
+                        <span class="chip">250 soal</span>
+                        <span class="chip">92 kana</span>
+                    </div>
+                    <div class="hero-actions">
+                        <button type="button" class="btn btn-primary" data-action="show-materi-menu">Buka buku materi <span class="btn-arrow">→</span></button>
+                        <button type="button" class="btn btn-ghost" data-action="show-quiz-menu">Masuk arcade <span class="btn-arrow">→</span></button>
+                    </div>
+                </div>
+
+                <div class="hero-side">
+                    <span class="vertical-mark" aria-hidden="true">にほんごを、まなぼう。</span>
+                    <span class="float-kana float-kana--1" aria-hidden="true">あ</span>
+                    <span class="float-kana float-kana--2" aria-hidden="true">カ</span>
+                    <span class="float-kana float-kana--3" aria-hidden="true">ん</span>
+                    <button type="button" class="daily-kana" id="daily-kana" data-action="flip-kana" aria-label="Kartu kana hari ini, klik untuk melihat cara baca">
+                        <span class="tape" aria-hidden="true"></span>
+                        <span class="daily-label">今日の一文字 · kana hari ini</span>
+                        <span class="daily-stage">
+                            <span id="daily-kana-char" class="daily-char">あ</span>
+                            <span id="daily-kana-romaji" class="daily-romaji">a</span>
+                        </span>
+                        <span class="daily-foot">
+                            <span id="daily-kana-script">Hiragana</span>
+                            <span id="daily-kana-hint">klik untuk buka</span>
+                        </span>
+                        <span class="daily-hanko" aria-hidden="true">読</span>
+                    </button>
+                    <span class="hero-note">毎日、一歩ずつ。<br><small>selangkah tiap hari.</small></span>
+                </div>
+            </div>
+
+            <div class="dashboard">
+                <div id="main-progress" class="progress-card"></div>
+                <div id="main-level" class="level-card"></div>
+                <div id="continue-box" class="continue-card"></div>
+            </div>
+
+            <div class="mode-grid">
+                <button type="button" class="mode-card mode-learn" data-action="show-materi-menu">
+                    <span class="mode-index">01 / 読む</span>
+                    <span class="mode-ghost" aria-hidden="true">学</span>
+                    <span class="mode-copy">
+                        <span class="mode-tag">BUKU MATERI</span>
+                        <strong>Baca &amp; resapi</strong>
+                        <span class="mode-desc">Kana, kosakata, pola kalimat, dan percakapan dari 25 bab.</span>
+                        <span id="mode-learn-meta" class="mode-meta"></span>
+                    </span>
+                    <span class="mode-arrow" aria-hidden="true">→</span>
+                </button>
+                <button type="button" class="mode-card mode-quiz" data-action="show-quiz-menu">
+                    <span class="mode-index">02 / 遊ぶ</span>
+                    <span class="mode-ghost" aria-hidden="true">遊</span>
+                    <span class="mode-copy">
+                        <span class="mode-tag">ARCADE KUIS</span>
+                        <strong>Jawab &amp; bertarung</strong>
+                        <span class="mode-desc">10 soal per sesi, 3 nyawa, combo, dan cap skor terbaik.</span>
+                        <span id="mode-quiz-meta" class="mode-meta"></span>
+                    </span>
+                    <span class="mode-arrow" aria-hidden="true">→</span>
+                </button>
+            </div>
+
+        </section>
+
+        <!-- 2. MENU MATERI -->
+        <section id="materi-menu-screen" class="screen">
+            <div class="screen-head">
+                <button type="button" class="back-link back-link--solid" data-action="home">← Menu utama</button>
+                <div>
+                    <span class="eyebrow">本をひらく · BUKU MATERI</span>
+                    <h1 tabindex="-1">Daftar materi</h1>
+                    <p class="lead">Pilih kana atau bab. Materi yang pernah dibuka otomatis mendapat cap <b>読</b>.</p>
+                </div>
+                <div id="materi-menu-stat" class="screen-stat"></div>
+            </div>
+
+            <div class="menu-toolbar">
+                <label class="search-wrap">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+                    </svg>
+                    <input id="materi-search" type="search" placeholder="Cari bab, topik, atau frasa Jepang…" autocomplete="off">
+                    <button type="button" class="search-clear hidden" data-action="clear-search" data-type="materi" aria-label="Bersihkan pencarian">×</button>
+                </label>
+                <div id="materi-tabs" class="filter-tabs" role="tablist" aria-label="Filter rentang bab"></div>
+            </div>
+
+            <div id="materi-list" class="lesson-list"></div>
+        </section>
+
+        <!-- 3. ISI MATERI -->
+        <section id="materi-content-screen" class="screen reader-screen">
+            <div class="reader-progress" aria-hidden="true"><span id="reader-progress"></span></div>
+            <button type="button" class="back-link back-link--solid" data-action="show-materi-menu">← Daftar materi</button>
+
+            <header class="reader-head">
+                <div class="reader-head-main">
+                    <span id="materi-kicker" class="eyebrow">BAB 01 · はじめまして</span>
+                    <h1 id="materi-title" tabindex="-1">Judul materi</h1>
+                    <p id="materi-jp" class="reader-jp"></p>
+                    <div id="materi-meta" class="reader-meta"></div>
+                </div>
+                <div id="reader-stamp" class="reader-stamp" aria-hidden="true">読了</div>
+            </header>
+
+            <div id="materi-toc" class="reader-toc"></div>
+            <article id="materi-body" class="content"></article>
+            <div id="reader-cta" class="reader-cta"></div>
+
+            <nav class="reader-nav" aria-label="Navigasi materi">
+                <button id="prev-materi-btn" type="button" class="nav-card" data-action="prev-materi">
+                    <span class="nav-dir">← Sebelumnya</span>
+                    <span id="prev-materi-label" class="nav-title">…</span>
+                </button>
+                <button id="next-materi-btn" type="button" class="nav-card nav-card--next" data-action="next-materi">
+                    <span class="nav-dir">Berikutnya →</span>
+                    <span id="next-materi-label" class="nav-title">…</span>
+                </button>
+            </nav>
+
+            <div class="reader-back-foot">
+                <button type="button" class="back-link back-link--solid" data-action="show-materi-menu">← Kembali ke daftar materi</button>
+            </div>
+        </section>
+
+        <!-- 4. MENU KUIS -->
+        <section id="quiz-menu-screen" class="screen">
+            <div class="screen-head">
+                <button type="button" class="back-link back-link--solid" data-action="home">← Menu utama</button>
+                <div>
+                    <span class="eyebrow">遊び場 · ARCADE KUIS</span>
+                    <h1 tabindex="-1">Pilih tantangan</h1>
+                    <p class="lead">Sepuluh soal, tiga nyawa, satu combo. Skor terbaikmu tersimpan otomatis.</p>
+                </div>
+                <div id="quiz-menu-stat" class="screen-stat"></div>
+            </div>
+
+            <div class="menu-toolbar">
+                <label class="search-wrap">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+                    </svg>
+                    <input id="quiz-search" type="search" placeholder="Cari kuis bab atau topik…" autocomplete="off">
+                    <button type="button" class="search-clear hidden" data-action="clear-search" data-type="quiz" aria-label="Bersihkan pencarian">×</button>
+                </label>
+                <div id="quiz-tabs" class="filter-tabs" role="tablist" aria-label="Filter rentang bab"></div>
+            </div>
+
+            <div id="quiz-list" class="lesson-list"></div>
+        </section>
+
+        <!-- 5. KUIS AKTIF -->
+        <section id="quiz-screen" class="screen">
+            <div class="quiz-arena">
+                <div class="quiz-top">
+                    <button type="button" class="back-link back-link--solid" data-action="exit-quiz">← Keluar</button>
+                    <span id="quiz-title" class="quiz-title">Kuis</span>
+                    <div class="quiz-top-right">
+                        <span id="quiz-mode-tag" class="quiz-mode-tag">BAB 01</span>
+                        <button type="button" class="icon-btn icon-btn--small sound-btn" data-action="toggle-sound" aria-pressed="true" title="Matikan suara">
+                            <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M11 5 6.5 9H3v6h3.5L11 19V5Z"/><path d="M15 8.5a5 5 0 0 1 0 7"/><path d="M17.5 6a8.5 8.5 0 0 1 0 12"/>
+                            </svg>
+                            <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M11 5 6.5 9H3v6h3.5L11 19V5Z"/><path d="m16 9 5 6"/><path d="m21 9-5 6"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="game-hud">
+                    <div class="hud-cell">
+                        <span class="hud-label">Soal</span>
+                        <strong id="question-number" class="hud-value">1/10</strong>
+                    </div>
+                    <div class="hud-cell">
+                        <span class="hud-label">Nyawa</span>
+                        <div id="lives-display" class="hearts" aria-label="3 nyawa"></div>
+                    </div>
+                    <div class="hud-cell">
+                        <span class="hud-label">Combo</span>
+                        <strong id="combo-display" class="hud-value combo-value">—</strong>
+                    </div>
+                    <div class="hud-cell">
+                        <span class="hud-label">Skor</span>
+                        <strong id="score-display" class="hud-value">0</strong>
+                    </div>
+                </div>
+
+                <div class="progress-track quiz-progress" aria-hidden="true">
+                    <div id="quiz-progress" class="progress-fill"></div>
+                </div>
+
+                <div class="question-stage">
+                    <div id="question-card" class="question-card">
+                        <span class="question-kicker">PERTANYAAN <b id="question-index-big">01</b></span>
+                        <h2 id="question-text" class="question-text" aria-live="polite">Memuat pertanyaan…</h2>
+                        <p class="question-hint">Pilih satu jawaban · tekan <kbd>1</kbd>–<kbd>4</kbd></p>
+                    </div>
+
+                    <div id="options-container" class="options-grid"></div>
+
+                    <div id="explanation-box" class="explanation hidden">
+                        <div class="explanation-head">
+                            <strong id="result-title" class="result-title">Benar!</strong>
+                            <p id="correct-answer" class="correct-answer"></p>
+                        </div>
+                        <p id="explanation-text" class="explanation-text"></p>
+                        <button id="next-btn" type="button" class="btn btn-primary next-btn" data-action="next-question">Lanjut <span class="btn-arrow">→</span></button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. HASIL KUIS -->
+        <section id="result-screen" class="screen">
+            <div class="result-wrap">
+                <div class="result-card">
+                    <div id="confetti-layer" class="confetti-layer" aria-hidden="true"></div>
+                    <span class="eyebrow">HASIL KUIS · 結果</span>
+                    <div id="result-stamp" class="result-stamp">合格</div>
+                    <h1 id="result-summary" tabindex="-1">Lulus!</h1>
+                    <p id="result-message" class="result-message"></p>
+                    <div class="result-score">
+                        <span id="score-big" class="score-big">0</span>
+                        <span id="score-total" class="score-total">/10</span>
+                        <span id="score-percent" class="score-percent">0% benar</span>
+                    </div>
+                    <div id="result-stats" class="result-stats"></div>
+                    <p id="result-best" class="result-best"></p>
+                    <div class="result-actions">
+                        <button type="button" class="btn btn-primary" data-action="retry-quiz">Ulangi kuis <span class="btn-arrow">↻</span></button>
+                        <button type="button" class="btn btn-ghost" data-action="quiz-menu">Pilih kuis lain</button>
+                    </div>
+                    <button id="result-review-btn" type="button" class="link-btn" data-action="review-materi">Baca ulang materinya →</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-foot">
+        <span class="foot-stamp">N5</span>
+        <p>Ringkasan belajar mandiri berbasis Minna no Nihongo I edisi 2. Bukan salinan buku.</p>
+        <button type="button" class="link-btn" data-action="open-reset">Reset progres belajar</button>
+    </footer>
+</div>
+
+<div id="modal-root" class="modal-root hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-message">
+    <div class="modal-backdrop" data-action="close-modal"></div>
+    <div class="modal-card">
+        <span id="modal-kicker" class="eyebrow">KONFIRMASI</span>
+        <h2 id="modal-title">Judul</h2>
+        <p id="modal-message"></p>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-ghost" data-action="close-modal">Batal</button>
+            <button id="modal-confirm" type="button" class="btn btn-danger" data-action="confirm-modal">Ya, lanjut</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+<!-- Urutan pemuatan penting: data dulu, terakhir logika aplikasi -->
+<script src="databases.js"></script>
+<script src="data/bab-06-10.js"></script>
+<script src="data/bab-11-15.js"></script>
+<script src="data/bab-16-20.js"></script>
+<script src="data/bab-21-25.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
