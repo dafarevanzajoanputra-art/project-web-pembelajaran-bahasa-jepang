@@ -1,8 +1,8 @@
 # Nihongo Notebook — Belajar N5
 
-Aplikasi web statis untuk belajar bahasa Jepang level N5 dengan suasana **buku catatan washi + arcade kuis**. Isinya: tabel Hiragana/Katakana, ringkasan tata bahasa Bab 1–25, 250 soal pilihan ganda, sistem nyawa, combo, XP, dan cap belajar.
+Aplikasi web statis untuk belajar bahasa Jepang level N5 dengan suasana **buku catatan washi + arcade kuis**. Isinya: tabel Hiragana/Katakana, ringkasan tata bahasa Bab 1–25, 250 soal tata bahasa, 25 kuis kanji, tantangan harian 25 soal, furigana ruby untuk seluruh materi, tiga mode tampilan materi, mode gelap, sistem nyawa, combo, XP, dan cap belajar.
 
-Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, maupun proses build.
+Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, maupun proses build. Created by **Dava Revanza Joan Putra**.
 
 > Cakupan: Bab 1–25 mengikuti **Minna no Nihongo I edisi 2**. Buku Minna no Nihongo II dimulai dari Bab 26, sehingga belum termasuk. Seluruh materi ditulis ulang sebagai ringkasan belajar mandiri dan **bukan salinan buku**.
 
@@ -15,8 +15,8 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, 
 - [Panduan File](#panduan-file)
   - [index.html](#indexhtml)
   - [style.css](#stylecss)
-  - [databases.js](#databasesjs)
-  - [File data per rentang bab](#file-data-per-rentang-bab)
+  - [data/core.js](#datacorejs)
+  - [File materi dan soal](#file-materi-dan-soal)
   - [app.js](#appjs)
 - [Aturan Kuis & Penilaian](#aturan-kuis--penilaian)
 - [Penyimpanan Progres](#penyimpanan-progres)
@@ -42,6 +42,29 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, 
   - tombol **kembali ke daftar materi** yang jelas di bagian atas dan bawah halaman;
   - ajakan langsung untuk mengerjakan kuis bab tersebut.
 - Konten lama dinormalisasi saat dirender: judul ganda dan emoji heading dibersihkan, inline style dilepas, tabel dibungkus agar bisa digulir di layar kecil.
+- **Furigana ruby untuk seluruh materi**: pola `先生 (せんせい - Sensei)` diubah menjadi `<ruby>先生<rt>せんせい</rt></ruby>`, sedangkan teks Jepang tanpa kurung dianotasi lewat kamus bacaan bawaan. Seluruh kanji di Bab 1–25, termasuk percakapan contoh, mendapat ruby asli.
+- **Tiga mode tampilan** di atas setiap bab: **Kosakata** (hanya daftar kosakata beserta arti), **Bunpou** (pola kalimat dan catatan), serta **Gabungan** (seluruh materi seperti sebelumnya). Pilihan terakhir tersimpan di `localStorage`.
+- Tombol **ふりがな** di topbar untuk menampilkan/menyembunyikan furigana; pilihan tersimpan di `localStorage`. Saat dimatikan, seluruh `rt` disembunyikan, termasuk di mode Kosakata.
+- Format `kata (bacaan - romaji)` dipertahankan di data, sehingga penambahan materi tidak perlu menulis HTML ruby manual. Bacaan baru cukup ditambahkan ke kamus `furiganaReadings` di `data/core.js`.
+
+### Kuis kanji
+
+- **25 kuis kanji**, satu untuk setiap bab. Setiap kuis berisi 10 soal yang dibuat otomatis dari kosakata kanji pada materi bab tersebut.
+- Jenis soal: bacaan kanji, kanji dari bacaan, kanji dari arti, arti kanji, dan arti dari bacaan.
+- **Furigana dipaksa mati** selama kuis kanji agar bacaan benar-benar diuji. Label **ふりがな OFF** tampil di arena kuis.
+- Skor terbaik kanji disimpan per bab (`kanji-<bab>`) dan ikut dihitung ke XP.
+
+### Tantangan harian
+
+- **25 soal** setiap hari dengan **5 nyawa**.
+- Tema berganti otomatis setiap hari: **Campuran**, **Pola Kalimat**, **Kanji**, **Kana**, dan **Kosakata**.
+- Soal dibuat dengan seed tanggal, jadi set hari ini tetap sama jika diulang, tetapi berbeda pada hari berikutnya.
+- Ambang lulus **70%**. Hadiah **500 XP** saat lulus dan **800 XP** saat sempurna; hadiah hanya bisa diklaim sekali per hari.
+
+### Tampilan & pengaturan
+
+- **Mode gelap/cerah** dengan tombol di topbar. Pilihan tema, furigana, dan mode tampilan materi disimpan, serta tema dan furigana diterapkan sebelum CSS dimuat agar tidak berkedip.
+- **Kredit pembuat** di footer: *Created by Dava Revanza Joan Putra*.
 
 ### Arcade kuis
 
@@ -59,19 +82,20 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, 
 - Layar hasil dengan cap: **満点** (sempurna), **合格** (lulus ≥ 70%), **再挑戦** (nyawa habis), atau **復習** (perlu diulang).
 - Skor berjalan (count-up), statistik benar/salah/combo, dan badge **Rekor baru**.
 - Konfeti saat sempurna atau memecahkan rekor (kecuali pengguna memilih reduced motion).
-- **XP & level** dihitung dari materi yang dibaca dan total jawaban benar terbaik.
-- Menu utama menampilkan ring progres 25 bab, level, dan tombol **Lanjutkan** ke materi terakhir.
+- **XP & level** dihitung dari materi yang dibaca, total jawaban benar terbaik, dan bonus tantangan harian.
+- Menu utama menampilkan ring progres 25 bab, level, tombol **Lanjutkan**, dan kartu tantangan harian.
 - **Kartu kana harian** yang bisa dibalik untuk melihat romaji.
-- Pengaturan suara dan reset progres tersimpan di `localStorage`.
+- Pengaturan suara, furigana, tema, dan mode tampilan materi tersimpan di `localStorage`; reset progres tersedia lewat menu pengaturan.
 
 ### Tampilan & aksesibilitas
 
-- Tema kertas washi, tinta, merah vermillion, dan aksen serif Jepang (**Shippori Mincho B1** + **Zen Kaku Gothic New**).
+- Tema kertas washi, tinta, merah vermillion, dan aksen serif Jepang (**Shippori Mincho B1** + **Zen Kaku Gothic New**), lengkap dengan **mode gelap** berbasis CSS variable.
 - Bayangan keras bergaya arcade, cap hanko, dan animasi perpindahan layar.
 - Efek suara dibuat dengan Web Audio API (osilator), tanpa file audio eksternal.
-- Responsif hingga lebar ponsel; target sentuh besar dan navigasi menumpuk di layar sempit.
+- Responsif hingga lebar ponsel; target sentuh besar dan navigasi menumpuk di layar sempit. Tekstur kertas statis dimatikan di layar kecil untuk menghemat render.
 - Mendukung `prefers-reduced-motion`: animasi dan smooth scroll dinonaktifkan.
 - Fokus keyboard terlihat, heading layar difokuskan saat navigasi, dan modal memakai `role="dialog"` + `aria-modal`.
+- Credit pembuat ditampilkan di footer.
 
 ---
 
@@ -100,30 +124,40 @@ Lalu buka `http://localhost:8000`.
 
 ```text
 projek_baru/
-├── index.html           # Struktur layar, modal, toast, urutan script
-├── style.css            # Tema, komponen, animasi, responsif
-├── databases.js         # Data kana, Bab 1–5, metadata bab & kana
-├── app.js               # Navigasi, render menu, materi, kuis, progres
+├── index.html                # Struktur layar, modal, toast, urutan script
+├── style.css                 # Tema, komponen, animasi, responsif
+├── app.js                    # Navigasi, render menu, materi, kuis, progres
 ├── README.md
 └── data/
-    ├── bab-06-10.js     # Materi & 10 soal per bab (Bab 6–10)
-    ├── bab-11-15.js     # Materi & 10 soal per bab (Bab 11–15)
-    ├── bab-16-20.js     # Materi & 10 soal per bab (Bab 16–20)
-    └── bab-21-25.js     # Materi & 10 soal per bab (Bab 21–25)
+    ├── core.js               # Kana, metadata bab, kamus furigana
+    ├── materi/
+    │   ├── kana.js           # Tabel Hiragana & Katakana
+    │   ├── bab-01-05.js      # Materi Bab 1–5
+    │   ├── bab-06-10.js      # Materi Bab 6–10
+    │   ├── bab-11-15.js      # Materi Bab 11–15
+    │   ├── bab-16-20.js      # Materi Bab 16–20
+    │   └── bab-21-25.js      # Materi Bab 21–25
+    └── soal/
+        ├── bab-01-05.js      # 10 soal per bab (Bab 1–5)
+        ├── bab-06-10.js      # 10 soal per bab (Bab 6–10)
+        ├── bab-11-15.js      # 10 soal per bab (Bab 11–15)
+        ├── bab-16-20.js      # 10 soal per bab (Bab 16–20)
+        └── bab-21-25.js      # 10 soal per bab (Bab 21–25)
 ```
 
-Urutan pemuatan script di `index.html` penting:
+Urutan pemuatan script di `index.html` penting. Semua script memakai `defer` agar HTML selesai diparse lebih dulu:
 
 ```html
-<script src="databases.js"></script>
-<script src="data/bab-06-10.js"></script>
-<script src="data/bab-11-15.js"></script>
-<script src="data/bab-16-20.js"></script>
-<script src="data/bab-21-25.js"></script>
-<script src="app.js"></script>
+<script defer src="data/core.js"></script>
+<script defer src="data/materi/kana.js"></script>
+<script defer src="data/materi/bab-01-05.js"></script>
+<!-- ... bab-06-10 sampai bab-21-25 ... -->
+<script defer src="data/soal/bab-01-05.js"></script>
+<!-- ... bab-06-10 sampai bab-21-25 ... -->
+<script defer src="app.js"></script>
 ```
 
-`databases.js` mendefinisikan `materiDatabase`, `questionsDatabase`, `chapterInfo`, dan data kana. File di `data/` menambahkan entri ke objek global tersebut, lalu `app.js` memakai semuanya.
+`data/core.js` mendefinisikan objek `materiDatabase` dan `questionsDatabase` yang kosong, metadata bab, data kana, serta kamus `furiganaReadings`. File di `data/materi/` dan `data/soal/` menambahkan entri ke objek tersebut, lalu `app.js` memakai semuanya. Script kecil di `<head>` menerapkan tema dan status furigana dari `localStorage` sebelum halaman digambar.
 
 ---
 
@@ -133,12 +167,16 @@ Urutan pemuatan script di `index.html` penting:
 Menu Utama
  ├─ Kartu kana harian (flip)
  ├─ Ringkasan progres + level + Lanjutkan
+ ├─ Tantangan Harian 25 soal (tema berganti tiap hari)
  ├─ Buku Materi → Daftar Materi → Pembaca Materi → Kuis bab
- └─ Arcade Kuis → Pilih Kuis → Arena Kuis → Layar Hasil
-                                      └─ Ulangi / Pilih kuis lain / Baca ulang
+ └─ Arcade Kuis → Pilih Kuis ─┬─ Kuis Tata Bahasa / Kana
+                              ├─ Kuis Kanji (25 bab)
+                              └─ Tantangan Harian
+                                       └─ Arena Kuis → Layar Hasil
+                                                       └─ Ulangi / Pilih kuis lain / Baca ulang
 ```
 
-Perpindahan layar memakai class `.is-active` pada satu dari enam elemen `.screen`; body menyimpan layar aktif di `data-screen`. Setiap layar baru menggulir halaman ke atas dan memfokuskan heading-nya.
+Perpindahan layar memakai class `.is-active` pada salah satu dari tujuh elemen `.screen`; body menyimpan layar aktif di `data-screen`. Setiap layar baru menggulir halaman ke atas dan memfokuskan heading-nya.
 
 Aksi UI memakai **event delegation** lewat atribut `data-action` (mis. `show-materi-menu`, `open-materi`, `start-quiz`, `answer`, `next-question`). Tidak ada `onclick` inline di HTML.
 
@@ -148,7 +186,7 @@ Aksi UI memakai **event delegation** lewat atribut `data-action` (mis. `show-mat
 
 ### index.html
 
-Enam layar utama:
+Tujuh layar utama:
 
 | Layar | ID | Ditampilkan oleh |
 |---|---|---|
@@ -156,6 +194,7 @@ Enam layar utama:
 | Daftar materi | `materi-menu-screen` | `showMateriMenu()` |
 | Pembaca materi | `materi-content-screen` | `showMateri(key)` |
 | Daftar kuis | `quiz-menu-screen` | `showQuizMenu()` |
+| Daftar kuis kanji | `kanji-menu-screen` | `showKanjiMenu()` |
 | Arena kuis | `quiz-screen` | `startQuiz(type, key)` |
 | Hasil kuis | `result-screen` | `endQuiz()` |
 
@@ -169,21 +208,24 @@ Elemen penting:
 | `continue-box` | Tombol menuju materi terakhir |
 | `materi-search`, `materi-tabs`, `materi-list` | Pencarian, filter, dan daftar materi |
 | `materi-title`, `materi-kicker`, `materi-jp`, `materi-meta`, `materi-body` | Isi pembaca materi |
+| `materi-layout-switch` | Tombol mode tampilan Kosakata / Bunpou / Gabungan |
 | `materi-toc`, `reader-progress`, `reader-stamp`, `reader-cta` | Daftar isi, progres scroll, cap, ajakan kuis |
 | `prev-materi-btn`, `next-materi-btn` | Navigasi materi |
 | `quiz-search`, `quiz-tabs`, `quiz-list` | Pencarian, filter, dan daftar kuis |
-| `quiz-title`, `quiz-mode-tag` | Identitas kuis aktif |
+| `daily-home`, `daily-quiz` | Kartu tantangan harian di menu utama dan menu kuis |
+| `kanji-search`, `kanji-tabs`, `kanji-list` | Pencarian, filter, dan daftar kuis kanji |
+| `quiz-title`, `quiz-mode-tag`, `quiz-furigana-note` | Identitas kuis aktif dan penanda furigana mati |
 | `question-number`, `lives-display`, `combo-display`, `score-display` | HUD kuis |
 | `quiz-progress` | Progres soal |
 | `question-text`, `options-container`, `explanation-box` | Pertanyaan dan umpan balik |
 | `result-title`, `correct-answer`, `explanation-text` | Status jawaban dan penjelasan |
 | `next-btn` | Lanjut soal / lihat hasil |
 | `result-stamp`, `result-summary`, `score-big`, `score-total`, `score-percent` | Layar hasil |
-| `result-stats`, `result-best`, `confetti-layer` | Statistik, rekor, konfeti |
+| `result-stats`, `result-best`, `daily-reward`, `confetti-layer` | Statistik, rekor, bonus harian, konfeti |
 | `modal-root`, `modal-title`, `modal-message`, `modal-confirm` | Modal konfirmasi kustom |
 | `toast-root` | Notifikasi ringkas |
 
-Tombol suara muncul di topbar dan arena kuis; keduanya memakai `data-action="toggle-sound"` dan disinkronkan lewat `aria-pressed`.
+Tombol tema dan furigana muncul di topbar. Tombol suara muncul di topbar dan arena kuis; semuanya memakai `data-action` dan disinkronkan lewat `aria-pressed`.
 
 ### style.css
 
@@ -196,8 +238,10 @@ Design token utama di `:root`:
 | `--red`, `--red-deep` | Vermillion, cap, aksi utama |
 | `--moss`, `--gold`, `--orange` | Benar, cap sempurna, peringatan |
 | `--line`, `--line-strong` | Garis dan border |
-| `--font-display`, `--font-jp`, `--font-body` | Serif display, aksen Jepang, body |
+| `--font-display`, `--font-jp`, `--font-sans` | Serif display, aksen Jepang, body |
 | `--ease-out` | Kurva animasi standar |
+
+Mode gelap didefinisikan lewat `:root[data-theme="dark"]` yang menimpa token warna dan komponen yang memakai latar terang hardcoded. Status tema disimpan di `localStorage` dan diterapkan oleh script kecil di `<head>` sebelum CSS dimuat.
 
 Kelompok komponen:
 
@@ -206,7 +250,7 @@ Kelompok komponen:
 - `.dashboard`, `.progress-card`, `.ring-*`, `.level-card`, `.continue-card` — ringkasan belajar.
 - `.mode-grid`, `.mode-card` — dua pintu masuk utama.
 - `.menu-toolbar`, `.search-wrap`, `.filter-tabs`, `.lesson-card`, `.badge` — menu materi/kuis.
-- `.reader-*`, `.content`, `.kana-table`, `.vocab-panel`, `.table-scroll` — pembaca materi.
+- `.reader-*`, `.reader-layout`, `.layout-option`, `.materi-section`, `.content`, `.kana-table`, `.vocab-panel`, `.table-scroll` — pembaca materi dan mode tampilan.
 - `.game-hud`, `.heart`, `.question-card`, `.option-btn`, `.explanation` — arena kuis.
 - `.result-*`, `.confetti` — layar hasil.
 - `.modal-*`, `.toast-*` — dialog dan notifikasi.
@@ -214,7 +258,7 @@ Kelompok komponen:
 
 Breakpoint: `980px`, `760px`, `560px`, plus `@media (prefers-reduced-motion: reduce)`.
 
-### databases.js
+### data/core.js
 
 Data dasar dan metadata; tidak ada logika aplikasi.
 
@@ -222,26 +266,34 @@ Data dasar dan metadata; tidak ada logika aplikasi.
 |---|---|---|
 | `hiraganaData` | `Array<{char, romaji}>` | 46 huruf Hiragana |
 | `katakanaData` | `Array<{char, romaji}>` | 46 huruf Katakana |
-| `materiDatabase` | `Object` | Materi kana dan Bab 1–5 (bab lain dari `data/`) |
-| `questionsDatabase` | `Object` | Bank soal Bab 1–5 (bab lain dari `data/`) |
+| `materiDatabase` | `Object` | Objek kosong; diisi file di `data/materi/` |
+| `questionsDatabase` | `Object` | Objek kosong; diisi file di `data/soal/` |
 | `chapterInfo` | `Object` | Metadata 25 bab: `title`, `jp`, `topic` |
 | `kanaInfo` | `Object` | Metadata materi kana: `title`, `jp`, `topic` |
+| `furiganaReadings` | `Object` | Kamus `kanji/frasa → bacaan` untuk anotasi ruby materi |
 
-Metadata menjadi sumber tunggal untuk menyusun menu, judul pembaca, dan label kuis.
+Metadata menjadi sumber tunggal untuk menyusun menu, judul pembaca, dan label kuis. Kamus furigana berisi sekitar 470 entri dan dimuat sekali bersama data inti, sehingga tidak menambah request terpisah.
 
-### File data per rentang bab
+### File materi dan soal
 
 | File | Isi |
 |---|---|
-| `data/bab-06-10.js` | `materiDatabase[6..10]`, `questionsDatabase[6..10]` |
-| `data/bab-11-15.js` | `materiDatabase[11..15]`, `questionsDatabase[11..15]` |
-| `data/bab-16-20.js` | `materiDatabase[16..20]`, `questionsDatabase[16..20]` |
-| `data/bab-21-25.js` | `materiDatabase[21..25]`, `questionsDatabase[21..25]` |
+| `data/materi/kana.js` | `materiDatabase.kana` |
+| `data/materi/bab-01-05.js` | `materiDatabase[1..5]` |
+| `data/materi/bab-06-10.js` | `materiDatabase[6..10]` |
+| `data/materi/bab-11-15.js` | `materiDatabase[11..15]` |
+| `data/materi/bab-16-20.js` | `materiDatabase[16..20]` |
+| `data/materi/bab-21-25.js` | `materiDatabase[21..25]` |
+| `data/soal/bab-01-05.js` | `questionsDatabase[1..5]` |
+| `data/soal/bab-06-10.js` | `questionsDatabase[6..10]` |
+| `data/soal/bab-11-15.js` | `questionsDatabase[11..15]` |
+| `data/soal/bab-16-20.js` | `questionsDatabase[16..20]` |
+| `data/soal/bab-21-25.js` | `questionsDatabase[21..25]` |
 
 File-file ini memakai assignment langsung ke objek global, bukan deklarasi ulang:
 
 ```js
-materiDatabase[11] = `<h3>Bab 11 ...</h3>...`;
+materiDatabase[11] = `<p>...</p>`;
 
 questionsDatabase[11] = [
     {
@@ -253,7 +305,7 @@ questionsDatabase[11] = [
 ];
 ```
 
-Materi boleh memakai HTML statis. Saat dirender, `app.js` menghapus inline style, membungkus tabel dengan `.table-scroll`, dan membersihkan heading agar konsisten dengan desain baru.
+Materi boleh memakai HTML statis. Saat dirender, `app.js` menghapus inline style, membungkus tabel dengan `.table-scroll`, membersihkan heading, dan mengelompokkan konten menjadi `.materi-section` berdasarkan jenisnya (kosakata, bunpou, kaiwa, catatan, atau intro). Pengelompokan inilah yang dipakai mode tampilan.
 
 ### app.js
 
@@ -269,11 +321,13 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 | `score` | `0` | Jawaban benar |
 | `combo`, `bestCombo` | `0` | Combo berjalan dan terbaik |
 | `wrongAnswers` | `0` | Jumlah jawaban salah |
-| `quizType` | `""` | `grammar` atau `kana` |
+| `quizType` | `""` | `grammar`, `kana`, `kanji`, atau `daily` |
 | `currentQuizIdentifier` | `null` | Nomor bab atau `hiragana`/`katakana` |
+| `dailyKanaCache` | `null` | Cache kana harian |
+| `kanjiByChapterCache`, `kanjiPoolCache` | `null` | Cache hasil ekstraksi kanji dari materi |
 | `currentMateriKey` | `null` | Materi yang sedang dibuka |
 | `lastQuiz` | `null` | Kuis terakhir untuk tombol ulangi |
-| `ui` | objek | Filter dan kata kunci menu materi/kuis |
+| `ui` | objek | Filter dan kata kunci menu materi/kuis/kanji |
 
 **Kelompok fungsi**
 
@@ -281,18 +335,27 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 |---|---|
 | Penyimpanan | `storageRead/Write/Remove`, `getSettings`, `getReadMateri`, `getBestScores`, `saveBestScore` |
 | Statistik | `getLearnerStats`, `getReadKeys`, `countReadMateri`, `countReadChapters`, `resetProgressData` |
-| Navigasi | `showScreen`, `goHome`, `showMateriMenu`, `showQuizMenu` |
+| Navigasi | `showScreen`, `goHome`, `showMateriMenu`, `showQuizMenu`, `showKanjiMenu` |
 | Modal & notifikasi | `openModal`, `closeModal`, `confirmModal`, `showToast`, `launchConfetti` |
-| Menu utama | `getDailyKana`, `renderDailyKana`, `renderMainProgress`, `renderLevelCard`, `renderContinueCard`, `renderMain` |
-| Menu materi/kuis | `renderMateriMenu/List`, `renderQuizMenu/List`, `setMenuRange`, `handleSearchInput`, `clearSearch` |
-| Pembaca | `normalizeMateriContent`, `buildReaderToc`, `showMateri`, `prevMateri`, `nextMateri`, `updateReadingProgress`, `updateReaderCta` |
+| Menu utama | `getDailyKana`, `renderDailyKana`, `renderMainProgress`, `renderLevelCard`, `renderContinueCard`, `renderDailyChallenge`, `renderMain` |
+| Menu materi/kuis | `renderMateriMenu/List`, `renderQuizMenu/List`, `renderKanjiMenu/List`, `setMenuRange`, `handleSearchInput`, `clearSearch` |
+| Pembaca | `normalizeMateriContent`, `buildMateriSections`, `classifyMateriSection`, `buildReaderToc`, `showMateri`, `prevMateri`, `nextMateri`, `updateReadingProgress`, `updateReaderCta` |
+| Furigana | `createFuriganaFragment`, `createDictionaryFragment`, `furiganizeTextNode`, `applyFurigana`, `applyFuriganaToMateri`, `syncFuriganaButtons`, `toggleFurigana` |
+| Mode tampilan | `isMateriSectionVisible`, `syncReaderToc`, `syncMateriLayoutButtons`, `applyMateriLayout`, `setMateriLayout` |
+| Ekstraksi kanji | `getKanjiByChapter`, `getKanjiPool`, `createKanjiQuestion`, `buildKanjiQuestions` |
 | Kuis | `startQuiz`, `buildKanaQuestions`, `showQuestion`, `checkAnswer`, `nextQuestion`, `endQuiz`, `retryQuiz`, `requestExitQuiz` |
-| Lainnya | `playSfx`, `toggleSound`, `requestReset`, `handleGlobalKeydown`, `init` |
+| Tantangan harian | `getDailyTheme`, `getDailyRecord`, `getDailyXp`, `updateDailyRecord`, `buildGrammarDailyPool`, `buildKanjiQuestionSet`, `buildDailyQuestions` |
+| Pengaturan | `syncTheme`, `toggleTheme`, `syncSoundButtons`, `toggleSound` |
+| Lainnya | `playSfx`, `requestReset`, `handleGlobalKeydown`, `init`, `warmCaches` |
 
 **Catatan perilaku**
 
 - `startQuiz(1)` tetap didukung: parameter angka dianggap kuis grammar bab tersebut.
 - Saat soal ditampilkan, pilihan dirender ulang dari data dan prefiks `A.`/`B.` dilepas.
+- Materi dirender sekali sebagai `.materi-section`; pergantian mode hanya mengubah `data-layout` di `#materi-body`, sehingga furigana tidak dibuat ulang. Daftar isi ikut menyembunyikan bagian yang tidak aktif.
+- Anotasi kamus hanya dipakai di pembaca materi (`applyFuriganaToMateri`). Soal kuis tetap memakai pola bacaan dalam kurung agar ringan.
+- Kuis kanji tidak memanggil `applyFurigana`; saat `data-quiz-mode="kanji"` semua `rt` disembunyikan.
+- Menu materi, kuis, dan kanji dirender saat dibuka (bukan saat `init()`) agar halaman utama lebih cepat tampil.
 - Klik ganda dicegah dengan flag `answered` dan `disabled` pada tombol.
 - Kuis berakhir saat semua soal terjawab **atau** nyawa habis.
 - `Esc` saat kuis aktif membuka modal konfirmasi keluar.
@@ -302,7 +365,7 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 
 ## Aturan Kuis & Penilaian
 
-1. Kuis dimulai dengan **3 nyawa** dan skor **0**.
+1. Kuis reguler dimulai dengan **3 nyawa**; tantangan harian memakai **5 nyawa**. Skor awal selalu **0**.
 2. Setiap soal punya 4 pilihan; jawaban benar menambah **1 skor**, jawaban salah mengurangi **1 nyawa**.
 3. Combo bertambah setiap jawaban benar dan kembali ke 0 saat salah. Combo ditampilkan di HUD dan statistik hasil, tetapi **tidak mengalikan skor**.
 4. Setelah menjawab:
@@ -313,11 +376,26 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 5. Kuis selesai jika semua soal terjawab atau nyawa habis.
 6. Persentase = `benar / total × 100`. Ambang lulus tampilan adalah **70%**.
 7. Cap hasil: **満点** (100%), **合格** (≥ 70%), **再挑戦** (nyawa habis), **復習** (selain itu).
-8. Skor terbaik disimpan per kategori (`kana-hiragana`, `kana-katakana`, `grammar-<bab>`) dan diperbarui bila rasio skor baru **lebih tinggi atau sama** dengan sebelumnya.
+8. Skor terbaik disimpan per kategori (`kana-hiragana`, `kana-katakana`, `grammar-<bab>`, `kanji-<bab>`) dan diperbarui bila rasio skor baru **lebih tinggi atau sama** dengan sebelumnya.
+
+**Kuis kanji**
+
+- Setiap bab punya kuis 10 soal dari kosakata kanji bab tersebut.
+- Furigana selalu dimatikan selama kuis kanji.
+- Skor terbaik per bab masuk ke total XP dan statistik kanji.
+
+**Tantangan harian**
+
+- 25 soal, 5 nyawa, dan ambang lulus 70%.
+- Tema ditentukan dari tanggal: Campuran → Pola Kalimat → Kanji → Kana → Kosakata, berulang.
+- Seed tanggal membuat set soal stabil dalam satu hari dan berubah pada hari berikutnya.
+- Hadiah: **500 XP** saat lulus, **800 XP** saat sempurna. Hanya diklaim sekali per hari; mengulang tidak menambah XP.
+- Hadiah harian ikut dihitung dalam total XP level.
 
 **XP & level**
 
-- XP = `materi dibaca × 15` + `total jawaban benar terbaik × 10`. Di sini kana ikut dihitung sebagai satu materi.
+- XP = `materi dibaca × 15` + `total jawaban benar terbaik × 10` + `bonus XP harian`.
+- Kana ikut dihitung sebagai satu materi.
 - Ambang level: 0, 150, 400, 750, 1200, 1800, 2500 XP.
 - Nama level: 初心者, 見習い, 学習者, 挑戦者, 達人, 師範, 伝説.
 
@@ -330,13 +408,14 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 | `n5-read-materi` | Array key materi yang sudah dibaca (`"kana"` atau angka bab) |
 | `n5-best-scores` | Objek skor terbaik, mis. `{ "grammar-6": { "score": 9, "total": 10 } }` |
 | `n5-last-materi` | Materi terakhir untuk tombol **Lanjutkan** |
-| `n5-settings` | Pengaturan aplikasi, saat ini `{ "sound": true/false }` |
+| `n5-settings` | Pengaturan aplikasi: `{ "sound": true/false, "furigana": true/false, "theme": "light"/"dark", "materiLayout": "kosakata"/"bunpou"/"gabungan" }` |
+| `n5-daily-challenge-v2` | Rekor tantangan harian: tanggal, tema, skor terbaik, status lulus/sempurna, XP, dan jumlah percobaan |
 
 Perilaku:
 
 - Membuka materi otomatis menandainya sudah dibaca dan memperbarui riwayat lanjutkan.
 - Progres bab dihitung dari **25 bab**; tabel kana punya cap sendiri dan tetap memberi XP, tetapi tidak menambah hitungan bab.
-- Reset progres menghapus tiga key progres; pengaturan suara tetap disimpan.
+- Reset progres menghapus data progres, skor, riwayat lanjutkan, dan rekor harian; **pengaturan suara, tema, furigana, dan mode tampilan materi tetap disimpan**.
 - Jika `localStorage` diblokir, aplikasi tetap berjalan untuk sesi tersebut tanpa menyimpan progres.
 
 ---
@@ -365,10 +444,59 @@ Prefiks `A. ` dan sejenisnya opsional; UI akan melepasnya. Indeks `correct` teta
 ### Materi
 
 ```js
-materiDatabase[nomorBab] = `<h3>Judul</h3><p>Isi materi...</p>`;
+materiDatabase[11] = `
+<p>Pengantar singkat bab.</p>
+
+<h4>📚 Kosakata Kunci</h4>
+<ul class="vocab-list">
+    <li><b>旅行 (りょこう - ryokou)</b> — perjalanan</li>
+</ul>
+
+<h4>🧩 Pola Kalimat</h4>
+<p>...</p>
+
+<h4>💬 Percakapan Contoh</h4>
+<p>...</p>
+
+<h4>📌 Catatan</h4>
+<ul><li>...</li></ul>
+`;
 ```
 
-Konten berupa string HTML statis dan dimasukkan dengan `innerHTML`. Tag yang umum dipakai: `<h3>`, `<h4>`, `<p>`, `<ul class="vocab-list">`, `<table class="kana-table">`, `<b>`.
+Konten berupa string HTML statis dan dimasukkan dengan `innerHTML`. Tag yang umum dipakai: `<h4>`, `<p>`, `<ul>`, `<ul class="vocab-list">`, `<table class="kana-table">`, `<b>`, `<i>`.
+
+Judul bagian (`<h4>`) menentukan mode tampilan:
+
+| Kata kunci heading | Jenis | Tampil di Kosakata | Tampil di Bunpou | Tampil di Gabungan |
+|---|---|---|---|---|
+| Kosakata, Goi, 語彙 | `kosakata` | ya | tidak | ya |
+| Pola Kalimat, Tata Bahasa, Bunpou, Grammar, 文型, 文法 | `bunpou` | tidak | ya | ya |
+| Percakapan, Kaiwa, Dialog, 会話 | `kaiwa` | tidak | tidak | ya |
+| Catatan, Note, Memo, Ringkasan | `catatan` | tidak | ya | ya |
+| Heading lain | `lainnya` | tidak | ya | ya |
+| Konten sebelum heading pertama | `intro` | tidak | tidak | ya |
+
+Tulis kosakata dengan format `kanji (bacaan - romaji)` agar furigana otomatis dibuat:
+
+```html
+<li><b>先生 (せんせい - Sensei):</b> Guru / Dosen</li>
+```
+
+Bagian kosakata harus diawali heading yang mengandung **Kosakata** atau **Goi**, misalnya `<h4>📚 Kosakata Kunci</h4>`. Dari bagian itulah kuis kanji per bab dibuat.
+
+### Kamus furigana
+
+Teks Jepang tanpa tanda kurung dianotasi memakai `furiganaReadings` di `data/core.js`:
+
+```js
+const furiganaReadings = {
+    "旅行": "りょこう",
+    "日本": "にほん",
+    "何時": "なんじ"
+};
+```
+
+Anotator memakai pencocokan terpanjang, sehingga `日本語` dipilih sebelum `日本`. Bacaan dalam kurung tetap diprioritaskan. Jika menambah kanji atau frasa baru yang belum ada di kamus, tambahkan entrinya agar tidak ada teks Jepang yang tampil tanpa ruby.
 
 ### Metadata bab
 
@@ -388,8 +516,11 @@ chapterInfo[nomorBab] = {
 
 ```js
 materiDatabase[26] = `
-    <h3>Bab 26: Judul Materi</h3>
-    <p>Isi materi...</p>
+<p>Isi materi...</p>
+<h4>📚 Kosakata Kunci</h4>
+<ul class="vocab-list">...</ul>
+<h4>🧩 Pola Kalimat</h4>
+<p>...</p>
 `;
 
 chapterInfo[26] = {
@@ -399,7 +530,7 @@ chapterInfo[26] = {
 };
 ```
 
-Tambahkan rentangnya ke `CHAPTER_RANGES` di `app.js` (mis. `[26, 30]`). Kartu menu muncul otomatis selama bab ada di `chapterInfo` dan rentang tersebut.
+Letakkan materi di file rentang yang sesuai di `data/materi/` (buat file baru bila perlu), muat file itu di `index.html`, lalu tambahkan rentangnya ke `CHAPTER_RANGES` dan `MATERI_SEQUENCE` di `app.js` (mis. `[26, 30]` dan `26`). Kartu menu muncul otomatis selama bab ada di `chapterInfo` dan rentang tersebut. Tambahkan juga bacaan kanji barunya ke `furiganaReadings`.
 
 ### 2. Menambah soal kuis bab baru
 
@@ -414,11 +545,11 @@ questionsDatabase[26] = [
 ];
 ```
 
-Jumlah soal pada label kartu mengikuti isi array.
+Letakkan soal di `data/soal/` dan muat sebelum `app.js`. Jumlah soal pada label kartu mengikuti isi array.
 
 ### 3. Menambah huruf kana
 
-Tambahkan entri ke `hiraganaData` atau `katakanaData`:
+Tambahkan entri ke `hiraganaData` atau `katakanaData` di `data/core.js`:
 
 ```js
 { char: "ゔ", romaji: "vu" }
@@ -453,6 +584,7 @@ Pastikan ambang XP berurutan naik.
 - **Tanpa backend**: seluruh aplikasi berjalan di browser; tidak ada API, database server, atau autentikasi.
 - **Progres lokal**: data tersimpan di `localStorage` perangkat dan bisa hilang jika data situs dibersihkan.
 - **Tanpa build tool**: tidak ada npm, bundler, atau kompilasi.
+- **Furigana berbasis kamus**: teks Jepang tanpa bacaan dalam kurung memakai kamus `furiganaReadings`. Bila menambah kosakata/kanji baru, tambahkan bacaan yang sesuai agar cakupan ruby tetap penuh. Bacaan dalam kurung tetap diprioritaskan.
 - **Font eksternal**: Google Fonts dimuat via CDN; fallback sistem dipakai bila offline.
 - **Soal kana digenerate ulang** setiap sesi, sehingga huruf, urutan soal, dan posisi jawaban berubah.
 - **Konten original**: materi dan soal adalah ringkasan serta latihan yang ditulis sendiri, bukan reproduksi teks buku.

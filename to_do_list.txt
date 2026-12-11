@@ -1,0 +1,16 @@
+TO DO LIST
+proejct web nihongo:
+
+Saran:
+memperbaiki furigana pada materi
+memperbaiki struktur folder 
+membuat fitur untuk memisahkan kotoba dan bunpou setiap bab
+mengoptimalkan kembali website
+
+Keterangan:
+memperbaiki furigana pada materi supaya formatnya memakai ruby
+lalu memperaiki struktur folder atau bisa di rombak total strukturnya agar lebih rapih
+lalu membuat fitur pemisah jadi nanti saat mengklik bab pada bagian atas materi akan ada 3 opsi pilihan layout materi yaitu kosakatanya saja lengkap dengan arti 
+dan furigananya yg bisa dihilangkan jika mode furigana nya nonaktif lalu ada opsi untuk bunpou saja yaitu menampilkan bunpou bab itu saja 
+lalu yg terakhir ada opsi gabungan keduanya yaitu mode seperti saat sebelum di beri 2 opsi tambahan pemisah ini
+lalu mengoptimalkan lagi website

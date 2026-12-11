@@ -5,23 +5,45 @@
    ============================================================ */
 
 const TOTAL_LIVES = 3;
+const DAILY_LIVES = 5;
 const KANA_QUIZ_LENGTH = 10;
+const KANJI_QUIZ_LENGTH = 10;
+const KANJI_QUESTION_KINDS = [
+    "kanji-reading",
+    "reading-kanji",
+    "meaning-kanji",
+    "kanji-meaning",
+    "reading-meaning"
+];
+const DAILY_QUESTION_COUNT = 25;
+const DAILY_REWARD_PASS = 500;
+const DAILY_REWARD_PERFECT = 800;
+const DAILY_THEMES = [
+    { id: "mixed", label: "Campuran", jp: "混合", desc: "Pola kalimat, kanji, dan kana bercampur." },
+    { id: "grammar", label: "Pola Kalimat", jp: "文法", desc: "Partikel dan pola kalimat dari 25 bab." },
+    { id: "kanji", label: "Kanji", jp: "漢字", desc: "Bacaan dan arti kanji dari kosakata tiap bab." },
+    { id: "kana", label: "Kana", jp: "かな", desc: "Hiragana dan katakana dari tabel dasar." },
+    { id: "vocab", label: "Kosakata", jp: "語彙", desc: "Arti dan bacaan kosakata kanji." }
+];
+const DAILY_VOCAB_KINDS = ["kanji-meaning", "reading-meaning", "meaning-kanji"];
 const CHAPTER_RANGES = [[1, 5], [6, 10], [11, 15], [16, 20], [21, 25]];
 const SCREEN_IDS = [
     "main-menu-screen", "materi-menu-screen", "materi-content-screen",
-    "quiz-menu-screen", "quiz-screen", "result-screen"
+    "quiz-menu-screen", "kanji-menu-screen", "quiz-screen", "result-screen"
 ];
 const STORAGE_KEYS = {
     read: "n5-read-materi",
     best: "n5-best-scores",
     last: "n5-last-materi",
-    settings: "n5-settings"
+    settings: "n5-settings",
+    daily: "n5-daily-challenge-v2"
 };
 const SCREEN_TITLES = {
     "main-menu-screen": "Nihongo Notebook — Belajar N5",
     "materi-menu-screen": "Daftar Materi — Nihongo Notebook",
     "materi-content-screen": "Materi — Nihongo Notebook",
     "quiz-menu-screen": "Pilih Kuis — Nihongo Notebook",
+    "kanji-menu-screen": "Kuis Kanji — Nihongo Notebook",
     "quiz-screen": "Kuis — Nihongo Notebook",
     "result-screen": "Hasil Kuis — Nihongo Notebook"
 };
@@ -34,6 +56,7 @@ const RANGE_FILTERS = [
     { id: "16-20", label: "Bab 16–20", start: 16, end: 20 },
     { id: "21-25", label: "Bab 21–25", start: 21, end: 25 }
 ];
+const KANJI_RANGE_FILTERS = RANGE_FILTERS.filter(range => range.id !== "kana");
 const LEVELS = [
     { xp: 0, jp: "初心者", title: "Pemula" },
     { xp: 150, jp: "見習い", title: "Magang" },
@@ -44,11 +67,14 @@ const LEVELS = [
     { xp: 2500, jp: "伝説", title: "Legenda" }
 ];
 const MATERI_SEQUENCE = ["kana", ...Array.from({ length: 25 }, (_, i) => i + 1)];
+const MATERI_LAYOUTS = ["kosakata", "bunpou", "gabungan"];
+const MATERI_LAYOUT_LABELS = { kosakata: "Kosakata", bunpou: "Bunpou", gabungan: "Gabungan" };
 const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
 
 let currentQuestions = [];
 let currentQuestionIndex = 0;
 let lives = TOTAL_LIVES;
+let maxLives = TOTAL_LIVES;
 let score = 0;
 let quizType = "";
 let currentQuizIdentifier = null;
@@ -61,12 +87,16 @@ let answered = false;
 let modalConfirmHandler = null;
 let lastFocusedElement = null;
 let dailyKanaCache = null;
+let kanjiByChapterCache = null;
+let kanjiPoolCache = null;
 
 const ui = {
     materiRange: "all",
     materiQuery: "",
     quizRange: "all",
-    quizQuery: ""
+    quizQuery: "",
+    kanjiRange: "all",
+    kanjiQuery: ""
 };
 
 /* ============================================================
@@ -101,11 +131,159 @@ function storageRemove(key) {
 function getSettings() {
     const data = storageRead(STORAGE_KEYS.settings, {});
     const safe = data && typeof data === "object" && !Array.isArray(data) ? data : {};
-    return { sound: safe.sound !== false };
+    return {
+        sound: safe.sound !== false,
+        furigana: safe.furigana !== false,
+        theme: safe.theme === "dark" ? "dark" : "light",
+        materiLayout: MATERI_LAYOUTS.includes(safe.materiLayout) ? safe.materiLayout : "gabungan"
+    };
 }
 
 function saveSettings(settings) {
     storageWrite(STORAGE_KEYS.settings, settings);
+}
+
+/* ---------- Tantangan harian ---------- */
+
+const MONTH_NAMES = ["JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGU", "SEP", "OKT", "NOV", "DES"];
+
+function getTodayKey(date = new Date()) {
+    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+function formatDailyDate(date = new Date()) {
+    return `${pad2(date.getDate())} ${MONTH_NAMES[date.getMonth()]}`;
+}
+
+function getDailyTheme(date = new Date()) {
+    const dayNumber = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+    return DAILY_THEMES[((dayNumber % DAILY_THEMES.length) + DAILY_THEMES.length) % DAILY_THEMES.length];
+}
+
+function getDailyRecord() {
+    const data = storageRead(STORAGE_KEYS.daily, null);
+    if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+    if (data.date !== getTodayKey()) return null;
+    return data;
+}
+
+function getDailyXp() {
+    const record = getDailyRecord();
+    if (!record || typeof record.xpEarned !== "number" || !Number.isFinite(record.xpEarned)) return 0;
+    return Math.max(0, record.xpEarned);
+}
+
+function updateDailyRecord(scoreValue, total, perfect) {
+    const date = getTodayKey();
+    const stored = storageRead(STORAGE_KEYS.daily, null);
+    const existing = stored && typeof stored === "object" && !Array.isArray(stored) && stored.date === date
+        ? stored
+        : null;
+    const theme = getDailyTheme();
+    const record = {
+        date: date,
+        theme: theme.id,
+        bestScore: Number(existing?.bestScore) || 0,
+        total: Number(existing?.total) || total,
+        percent: Number(existing?.percent) || 0,
+        passed: Boolean(existing?.passed),
+        perfect: Boolean(existing?.perfect),
+        xpEarned: Math.max(0, Number(existing?.xpEarned) || 0),
+        attempts: Math.max(0, Number(existing?.attempts) || 0)
+    };
+
+    record.attempts++;
+    record.total = total;
+    const percent = total > 0 ? Math.round((scoreValue / total) * 100) : 0;
+    const passedNow = percent >= 70;
+
+    if (scoreValue > record.bestScore) {
+        record.bestScore = scoreValue;
+        record.percent = percent;
+        record.perfect = Boolean(perfect);
+    }
+    if (passedNow) record.passed = true;
+
+    let earned = 0;
+    if (passedNow && record.xpEarned <= 0) {
+        earned = perfect ? DAILY_REWARD_PERFECT : DAILY_REWARD_PASS;
+        record.xpEarned = earned;
+    }
+
+    storageWrite(STORAGE_KEYS.daily, record);
+    return { record, earned };
+}
+
+/* ---------- Data kanji dari materi ---------- */
+
+function stripHtmlText(value) {
+    return String(value)
+        .replace(/<br\s*\/?>/gi, " ")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/&nbsp;/gi, " ")
+        .replace(/&[a-z]+;/gi, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
+function getKanjiByChapter() {
+    if (kanjiByChapterCache) return kanjiByChapterCache;
+
+    const result = {};
+    for (let number = 1; number <= 25; number++) {
+        const html = typeof materiDatabase[number] === "string" ? materiDatabase[number] : "";
+        const start = html.search(/<h4[^>]*>[^<]*(?:Kosakata|Goi)/i);
+        if (start === -1) {
+            result[number] = [];
+            continue;
+        }
+
+        const section = html.slice(start);
+        const headingEnd = section.indexOf("</h4>");
+        const nextHeading = headingEnd >= 0 ? section.indexOf("<h4", headingEnd + 5) : -1;
+        const vocabSection = nextHeading > 0 ? section.slice(0, nextHeading) : section;
+        const entries = [];
+        const seen = new Set();
+
+        for (const match of vocabSection.matchAll(/<li>([\s\S]*?)<\/li>/g)) {
+            const item = match[1];
+            const labelMatch = item.match(/<(?:b|strong)>([\s\S]*?)<\/(?:b|strong)>/i);
+            if (!labelMatch) continue;
+
+            const label = stripHtmlText(labelMatch[1]);
+            const labelEnd = item.indexOf(labelMatch[0]) + labelMatch[0].length;
+            const rawMeaning = stripHtmlText(item.slice(labelEnd)).replace(/^[—–\-:\s]+/, "");
+            const parsed = label.match(/^(.+?)\s*\(([^)]*)\)/);
+            if (!parsed) continue;
+
+            const word = parsed[1].trim();
+            const inside = parsed[2];
+            const reading = inside.split(/\s*[-–—]\s*/)[0].trim();
+            const romaji = (inside.split(/\s*[-–—]\s*/)[1] || "").trim();
+            if (!/[\u4e00-\u9faf々]/.test(word)) continue;
+            if (/^[～〜]|[～〜]$/.test(word)) continue;
+            if (!/^[\u3040-\u30ffー・\s]+$/.test(reading)) continue;
+            if (!rawMeaning) continue;
+
+            const meaning = rawMeaning.replace(/\s*\([^)]*\)/g, "").trim() || rawMeaning;
+            const key = `${word}|${reading}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            entries.push({ word, reading, meaning, romaji, chapter: number });
+        }
+
+        result[number] = entries;
+    }
+
+    kanjiByChapterCache = result;
+    return result;
+}
+
+function getKanjiPool() {
+    if (kanjiPoolCache) return kanjiPoolCache;
+    const byChapter = getKanjiByChapter();
+    kanjiPoolCache = Object.keys(byChapter).flatMap(number => byChapter[number]);
+    return kanjiPoolCache;
 }
 
 function getReadMateri() {
@@ -183,17 +361,26 @@ function getLearnerStats() {
     const scores = getBestScores();
     let bestCorrect = 0;
     let perfectCount = 0;
+    let kanjiBestCorrect = 0;
+    let kanjiChaptersScored = 0;
 
     Object.keys(scores).forEach(key => {
-        const isCategory = key === "kana-hiragana" || key === "kana-katakana" || key.startsWith("grammar-");
+        const isCategory = key === "kana-hiragana" || key === "kana-katakana"
+            || key.startsWith("grammar-") || key.startsWith("kanji-");
         if (!isCategory) return;
         const item = scores[key];
         if (!item || typeof item.score !== "number" || typeof item.total !== "number") return;
-        bestCorrect += Math.max(0, Math.min(item.score, item.total));
+        const correct = Math.max(0, Math.min(item.score, item.total));
+        bestCorrect += correct;
+        if (key.startsWith("kanji-")) {
+            kanjiBestCorrect += correct;
+            if (item.total > 0) kanjiChaptersScored++;
+        }
         if (item.score >= item.total && item.total > 0) perfectCount++;
     });
 
-    const xp = readCount * 15 + bestCorrect * 10;
+    const dailyXp = getDailyXp();
+    const xp = readCount * 15 + bestCorrect * 10 + dailyXp;
     let levelIndex = 0;
     LEVELS.forEach((level, index) => {
         if (xp >= level.xp) levelIndex = index;
@@ -211,7 +398,10 @@ function getLearnerStats() {
         totalChapters: totalChapters,
         readPercent: readPercent,
         bestCorrect: bestCorrect,
-        totalScore: 270,
+        totalScore: 520,
+        kanjiBestCorrect: kanjiBestCorrect,
+        kanjiChaptersScored: kanjiChaptersScored,
+        dailyXp: dailyXp,
         perfectCount: perfectCount,
         xp: xp,
         level: level,
@@ -225,6 +415,7 @@ function resetProgressData() {
     storageRemove(STORAGE_KEYS.read);
     storageRemove(STORAGE_KEYS.best);
     storageRemove(STORAGE_KEYS.last);
+    storageRemove(STORAGE_KEYS.daily);
 }
 
 /* ============================================================
@@ -256,6 +447,7 @@ function showScreen(id) {
     });
 
     document.body.dataset.screen = id;
+    if (id !== "quiz-screen") delete document.body.dataset.quizMode;
     document.title = SCREEN_TITLES[id] || document.title;
     window.scrollTo(0, 0);
 
@@ -285,6 +477,11 @@ function showMateriMenu() {
 function showQuizMenu() {
     renderQuizMenu();
     showScreen("quiz-menu-screen");
+}
+
+function showKanjiMenu() {
+    renderKanjiMenu();
+    showScreen("kanji-menu-screen");
 }
 
 /* ---------- Suara via Web Audio (tanpa file eksternal) ---------- */
@@ -377,6 +574,50 @@ function toggleSound() {
     syncSoundButtons();
     if (settings.sound) playSfx("click");
     showToast(settings.sound ? "Suara aktif." : "Suara dimatikan.", "info");
+}
+
+function syncTheme() {
+    const theme = getSettings().theme;
+    document.documentElement.dataset.theme = theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#17140f" : "#f3ead8");
+
+    document.querySelectorAll('[data-action="toggle-theme"]').forEach(button => {
+        const isDark = theme === "dark";
+        button.setAttribute("aria-pressed", String(isDark));
+        button.setAttribute("aria-label", isDark ? "Aktifkan mode cerah" : "Aktifkan mode gelap");
+        button.setAttribute("title", isDark ? "Mode cerah" : "Mode gelap");
+    });
+}
+
+function toggleTheme() {
+    const settings = getSettings();
+    settings.theme = settings.theme === "dark" ? "light" : "dark";
+    saveSettings(settings);
+    syncTheme();
+    playSfx("click");
+    showToast(settings.theme === "dark" ? "Mode gelap aktif." : "Mode cerah aktif.", "info");
+}
+
+function syncFuriganaButtons() {
+    const enabled = getSettings().furigana;
+    document.documentElement.classList.toggle("furigana-off", !enabled);
+    document.body.classList.toggle("furigana-off", !enabled);
+    document.querySelectorAll('[data-action="toggle-furigana"]').forEach(button => {
+        button.setAttribute("aria-pressed", String(enabled));
+        button.setAttribute("title", enabled ? "Sembunyikan furigana" : "Tampilkan furigana");
+        button.setAttribute("aria-label", enabled ? "Sembunyikan furigana" : "Tampilkan furigana");
+        const state = button.querySelector("[data-furigana-state]");
+        if (state) state.textContent = enabled ? "ON" : "OFF";
+    });
+}
+
+function toggleFurigana() {
+    const settings = getSettings();
+    settings.furigana = !settings.furigana;
+    saveSettings(settings);
+    syncFuriganaButtons();
+    showToast(settings.furigana ? "Furigana ditampilkan." : "Furigana disembunyikan.", "info");
 }
 
 /* ============================================================
@@ -526,11 +767,11 @@ function flipDailyKana() {
     playSfx("flip");
 }
 
-function renderMainProgress() {
+function renderMainProgress(learnerStats) {
     const container = byId("main-progress");
     if (!container) return;
 
-    const stats = getLearnerStats();
+    const stats = learnerStats || getLearnerStats();
     const complete = stats.chaptersRead >= stats.totalChapters;
 
     container.innerHTML = `
@@ -557,11 +798,11 @@ function renderMainProgress() {
     `;
 }
 
-function renderLevelCard() {
+function renderLevelCard(learnerStats) {
     const container = byId("main-level");
     if (!container) return;
 
-    const stats = getLearnerStats();
+    const stats = learnerStats || getLearnerStats();
     container.innerHTML = `
         <div class="level-head">
             <span class="level-stamp">Lv.${stats.levelIndex + 1}</span>
@@ -608,8 +849,8 @@ function renderContinueCard() {
     `;
 }
 
-function renderModeMeta() {
-    const stats = getLearnerStats();
+function renderModeMeta(learnerStats) {
+    const stats = learnerStats || getLearnerStats();
     const learnMeta = byId("mode-learn-meta");
     const quizMeta = byId("mode-quiz-meta");
 
@@ -621,13 +862,73 @@ function renderModeMeta() {
     }
 }
 
+function renderDailyChallenge(containerId) {
+    const container = byId(containerId);
+    if (!container) return;
+
+    const record = getDailyRecord();
+    const now = new Date();
+    const theme = getDailyTheme(now);
+    const passed = Boolean(record?.passed);
+    const claimed = Boolean(record?.xpEarned > 0);
+    const themeNote = `${theme.desc} ${DAILY_LIVES} nyawa.`;
+    let stateClass = "";
+    let badge = "BARU";
+    let action = "Mulai";
+    let description = `${themeNote} Set baru setiap hari.`;
+
+    if (record) {
+        if (passed) {
+            stateClass = " is-done";
+            badge = "TUNTAS";
+            action = "Main lagi";
+            description = `${themeNote} Skor terbaik ${record.bestScore}/${record.total}. Main lagi boleh, tanpa XP tambahan.`;
+        } else {
+            stateClass = " is-failed";
+            badge = `${record.bestScore}/${record.total}`;
+            action = "Coba lagi";
+            description = `${themeNote} Skor terbaik ${record.bestScore}/${record.total}. Butuh 70% untuk bonus XP.`;
+        }
+    }
+
+    const reward = passed && claimed
+        ? `+${record.xpEarned} XP`
+        : `${DAILY_REWARD_PASS}–${DAILY_REWARD_PERFECT} XP`;
+    const rewardNote = passed && claimed
+        ? (record.perfect ? "hadiah penuh" : "sudah diklaim")
+        : "lulus / sempurna";
+
+    container.innerHTML = `
+        <button type="button" class="daily-challenge${stateClass}" data-action="start-daily" aria-label="Tantangan harian ${formatDailyDate()}: ${DAILY_QUESTION_COUNT} soal tema ${theme.label}, hadiah ${DAILY_REWARD_PASS} sampai ${DAILY_REWARD_PERFECT} XP">
+            <span class="daily-challenge-date" aria-hidden="true">
+                <strong>${pad2(now.getDate())}</strong>
+                <small>${MONTH_NAMES[now.getMonth()]}</small>
+            </span>
+            <span class="daily-challenge-body">
+                <span class="micro-label">TANTANGAN HARIAN · ${theme.jp} ${theme.label.toUpperCase()}</span>
+                <strong class="daily-challenge-title">${DAILY_QUESTION_COUNT} soal · ${theme.label}</strong>
+                <span class="daily-challenge-desc">${description}</span>
+            </span>
+            <span class="daily-challenge-side">
+                <span class="daily-challenge-reward">${reward}<span>${rewardNote}</span></span>
+                <span class="daily-challenge-badge">${badge}</span>
+                <span class="daily-challenge-cta">${action} <span aria-hidden="true">→</span></span>
+            </span>
+        </button>
+    `;
+}
+
 function renderMain() {
+    const stats = getLearnerStats();
     renderDailyKana();
-    renderMainProgress();
-    renderLevelCard();
+    renderMainProgress(stats);
+    renderLevelCard(stats);
     renderContinueCard();
-    renderModeMeta();
+    renderModeMeta(stats);
+    renderDailyChallenge("daily-home");
     syncSoundButtons();
+    syncTheme();
+    syncFuriganaButtons();
 }
 
 /* ============================================================
@@ -658,7 +959,8 @@ function matchesQuery(query, fields) {
 function renderFilterTabs(containerId, type, activeId) {
     const container = byId(containerId);
     if (!container) return;
-    container.innerHTML = RANGE_FILTERS.map(range => `
+    const filters = type === "kanji" ? KANJI_RANGE_FILTERS : RANGE_FILTERS;
+    container.innerHTML = filters.map(range => `
         <button type="button" role="tab" aria-selected="${range.id === activeId}" class="filter-tab${range.id === activeId ? " is-active" : ""}" data-action="set-${type}-range" data-range="${range.id}">${range.label}</button>
     `).join("");
 }
@@ -823,9 +1125,10 @@ function renderMateriList() {
 function renderQuizMenu() {
     const stats = getLearnerStats();
     const stat = byId("quiz-menu-stat");
-    if (stat) stat.innerHTML = `<b>${stats.bestCorrect}<span> / 270</span></b>soal dikuasai`;
+    if (stat) stat.innerHTML = `<b>${stats.bestCorrect}<span> / ${stats.totalScore}</span></b>soal dikuasai`;
     renderFilterTabs("quiz-tabs", "quiz", ui.quizRange);
     renderQuizList();
+    renderDailyChallenge("daily-quiz");
 }
 
 function renderQuizList() {
@@ -872,11 +1175,92 @@ function renderQuizList() {
     container.innerHTML = sections.join("");
 }
 
+function createKanjiChapterCard(number, index, entries) {
+    const info = chapterInfo[number];
+    if (!info) return "";
+    const best = getBestScore(`kanji-${number}`);
+    const badge = bestBadge(best);
+    const sample = entries.slice(0, 4).map(entry => entry.word).join(" · ");
+    const extra = entries.length > 4 ? ` · +${entries.length - 4}` : "";
+
+    return `
+        <button type="button" class="lesson-card lesson-card--quiz lesson-card--kanji${badge.perfect ? " lesson-card--perfect" : ""}" style="--i:${index}" data-action="start-quiz" data-type="kanji" data-key="${number}">
+            <span class="lesson-number lesson-number--kanji">${pad2(number)}<span>漢</span></span>
+            <span class="lesson-main">
+                <span class="lesson-kicker">Bab ${number} · ${info.jp}</span>
+                <span class="lesson-title">${info.title}</span>
+                <span class="lesson-kanji-sample">${sample}${extra}</span>
+                <span class="score-dots" aria-hidden="true">${scoreDots(best)}</span>
+            </span>
+            <span class="lesson-side">
+                <span class="badge ${badge.className}">${badge.text}</span>
+                <span class="lesson-arrow" aria-hidden="true">→</span>
+            </span>
+        </button>
+    `;
+}
+
+function renderKanjiMenu() {
+    const stats = getLearnerStats();
+    const stat = byId("kanji-menu-stat");
+    const byChapter = getKanjiByChapter();
+    const activeChapters = Object.values(byChapter).filter(entries => entries.length).length;
+    if (stat) stat.innerHTML = `<b>${stats.kanjiBestCorrect}<span> / ${activeChapters * KANJI_QUIZ_LENGTH}</span></b>soal kanji dikuasai`;
+    renderFilterTabs("kanji-tabs", "kanji", ui.kanjiRange);
+    renderKanjiList();
+}
+
+function renderKanjiList() {
+    const container = byId("kanji-list");
+    if (!container) return;
+
+    const query = ui.kanjiQuery.trim().toLowerCase();
+    const byChapter = getKanjiByChapter();
+    const sections = [];
+    let cardIndex = 0;
+
+    activeRanges(ui.kanjiRange).forEach(([start, end]) => {
+        const cards = [];
+        for (let number = start; number <= end; number++) {
+            const info = chapterInfo[number];
+            const entries = byChapter[number] || [];
+            if (!info || !entries.length) continue;
+            const searchFields = [
+                String(number), `bab ${number}`, info.title, info.jp, info.topic,
+                ...entries.flatMap(entry => [entry.word, entry.reading, entry.meaning, entry.romaji])
+            ];
+            if (!matchesQuery(query, searchFields)) continue;
+            cards.push(createKanjiChapterCard(number, cardIndex++, entries));
+        }
+        if (cards.length) {
+            sections.push(sectionMarkup(`Bab ${start}–${end}`, cards.length, cards));
+        }
+    });
+
+    if (!sections.length) {
+        container.innerHTML = `
+            <div class="empty-state">
+                <span class="empty-jp" aria-hidden="true">見つかりません</span>
+                <h3>Tidak ada kuis kanji yang cocok</h3>
+                <p>Coba kata kunci lain atau bersihkan pencarian.</p>
+                <button type="button" class="btn btn-ghost" data-action="clear-search" data-type="kanji">Bersihkan pencarian</button>
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = sections.join("");
+}
+
 function setMenuRange(type, rangeId) {
     if (type === "materi") {
         ui.materiRange = rangeId;
         renderFilterTabs("materi-tabs", "materi", rangeId);
         renderMateriList();
+    } else if (type === "kanji") {
+        ui.kanjiRange = rangeId;
+        renderFilterTabs("kanji-tabs", "kanji", rangeId);
+        renderKanjiList();
     } else {
         ui.quizRange = rangeId;
         renderFilterTabs("quiz-tabs", "quiz", rangeId);
@@ -893,6 +1277,9 @@ function handleSearchInput(type) {
     if (type === "materi") {
         ui.materiQuery = value;
         renderMateriList();
+    } else if (type === "kanji") {
+        ui.kanjiQuery = value;
+        renderKanjiList();
     } else {
         ui.quizQuery = value;
         renderQuizList();
@@ -907,6 +1294,9 @@ function clearSearch(type) {
     if (type === "materi") {
         ui.materiQuery = "";
         renderMateriList();
+    } else if (type === "kanji") {
+        ui.kanjiQuery = "";
+        renderKanjiList();
     } else {
         ui.quizQuery = "";
         renderQuizList();
@@ -918,6 +1308,202 @@ function clearSearch(type) {
 /* ============================================================
    PEMBACA MATERI
    ============================================================ */
+
+const FURIGANA_PATTERN = /([～〜0-9０-９\u3040-\u30ff\u4e00-\u9faf々]+)\s*[（(]\s*([～〜]?[\u3040-\u30ffー・]+)(?:\s*[-–—]\s*[^)）]*)?[)）]/g;
+const KANJI_PATTERN = /[\u4e00-\u9faf々]/;
+
+const FURIGANA_INDEX = (() => {
+    const index = new Map();
+    if (typeof furiganaReadings === "undefined" || !furiganaReadings) return index;
+
+    for (const [word, reading] of Object.entries(furiganaReadings)) {
+        if (!word || !reading || !KANJI_PATTERN.test(word)) continue;
+        const first = word[0];
+        if (!index.has(first)) index.set(first, []);
+        index.get(first).push({ word, reading });
+    }
+    for (const list of index.values()) {
+        list.sort((a, b) => b.word.length - a.word.length);
+    }
+    return index;
+})();
+
+function isKanaLike(char) {
+    return /[\u3040-\u30ffー・～〜]/.test(char);
+}
+
+function createFuriganaFragment(word, reading) {
+    let wordStart = 0;
+    let readingStart = 0;
+    let wordEnd = word.length;
+    let readingEnd = reading.length;
+
+    while (wordStart < wordEnd && readingStart < readingEnd
+        && word[wordStart] === reading[readingStart] && isKanaLike(word[wordStart])) {
+        wordStart++;
+        readingStart++;
+    }
+    while (wordEnd > wordStart && readingEnd > readingStart
+        && word[wordEnd - 1] === reading[readingEnd - 1] && isKanaLike(word[wordEnd - 1])) {
+        wordEnd--;
+        readingEnd--;
+    }
+
+    let prefix = word.slice(0, wordStart);
+    let core = word.slice(wordStart, wordEnd);
+    let suffix = word.slice(wordEnd);
+    let coreReading = reading.slice(readingStart, readingEnd);
+
+    const leadingKana = core.match(/^[～〜\u3040-\u30ffー・]+/);
+    if (leadingKana && KANJI_PATTERN.test(core.slice(leadingKana[0].length))) {
+        prefix += leadingKana[0];
+        core = core.slice(leadingKana[0].length);
+    }
+
+    const trailingKana = core.match(/[\u3040-\u30ffー・]+$/);
+    if (trailingKana && KANJI_PATTERN.test(core.slice(0, -trailingKana[0].length))) {
+        suffix = trailingKana[0] + suffix;
+        core = core.slice(0, -trailingKana[0].length);
+    }
+
+    if (!core || !coreReading || !KANJI_PATTERN.test(core)) return null;
+
+    const ruby = document.createElement("ruby");
+    ruby.textContent = core;
+    const annotation = document.createElement("rt");
+    annotation.textContent = coreReading;
+    ruby.appendChild(annotation);
+
+    const fragment = document.createDocumentFragment();
+    if (prefix) fragment.appendChild(document.createTextNode(prefix));
+    fragment.appendChild(ruby);
+    if (suffix) fragment.appendChild(document.createTextNode(suffix));
+    return fragment;
+}
+
+function createDictionaryFragment(text) {
+    if (!text || FURIGANA_INDEX.size === 0) return null;
+
+    let fragment = null;
+    let cursor = 0;
+    let index = 0;
+
+    while (index < text.length) {
+        const candidates = FURIGANA_INDEX.get(text[index]);
+        let match = null;
+
+        if (candidates) {
+            for (const candidate of candidates) {
+                if (text.startsWith(candidate.word, index)) {
+                    match = candidate;
+                    break;
+                }
+            }
+        }
+
+        if (!match) {
+            index++;
+            continue;
+        }
+
+        const rubyFragment = createFuriganaFragment(match.word, match.reading);
+        if (!rubyFragment) {
+            index++;
+            continue;
+        }
+
+        if (!fragment) fragment = document.createDocumentFragment();
+        if (index > cursor) fragment.appendChild(document.createTextNode(text.slice(cursor, index)));
+        fragment.appendChild(rubyFragment);
+        index += match.word.length;
+        cursor = index;
+    }
+
+    if (!fragment) return null;
+    if (cursor < text.length) fragment.appendChild(document.createTextNode(text.slice(cursor)));
+    return fragment;
+}
+
+function appendFuriganaChunk(fragment, text, useDictionary) {
+    if (!text) return false;
+
+    if (useDictionary) {
+        const dictionaryFragment = createDictionaryFragment(text);
+        if (dictionaryFragment) {
+            fragment.appendChild(dictionaryFragment);
+            return true;
+        }
+    }
+
+    fragment.appendChild(document.createTextNode(text));
+    return false;
+}
+
+function furiganizeTextNode(node, useDictionary) {
+    const text = node.nodeValue;
+    if (!text || !KANJI_PATTERN.test(text)) return;
+
+    const conversions = [];
+    if (text.includes("(") || text.includes("（")) {
+        FURIGANA_PATTERN.lastIndex = 0;
+        let match;
+        while ((match = FURIGANA_PATTERN.exec(text)) !== null) {
+            if (!KANJI_PATTERN.test(match[1])) continue;
+            const rubyFragment = createFuriganaFragment(match[1], match[2]);
+            if (!rubyFragment) continue;
+            conversions.push({
+                start: match.index,
+                end: match.index + match[0].length,
+                fragment: rubyFragment
+            });
+        }
+    }
+
+    const fragment = document.createDocumentFragment();
+    let cursor = 0;
+    let changed = false;
+
+    for (const conversion of conversions) {
+        if (appendFuriganaChunk(fragment, text.slice(cursor, conversion.start), useDictionary)) changed = true;
+        fragment.appendChild(conversion.fragment);
+        changed = true;
+        cursor = conversion.end;
+    }
+    if (appendFuriganaChunk(fragment, text.slice(cursor), useDictionary)) changed = true;
+
+    if (!changed) return;
+    node.parentNode.replaceChild(fragment, node);
+}
+
+function applyFurigana(root, { dictionary = false } = {}) {
+    if (!root) return;
+
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+            const value = node.nodeValue;
+            if (!value || !KANJI_PATTERN.test(value)) {
+                return NodeFilter.FILTER_REJECT;
+            }
+            if (!dictionary && !value.includes("(") && !value.includes("（")) {
+                return NodeFilter.FILTER_REJECT;
+            }
+            const parent = node.parentElement;
+            if (!parent || parent.closest("ruby, rt, script, style, textarea, code")) {
+                return NodeFilter.FILTER_REJECT;
+            }
+            return NodeFilter.FILTER_ACCEPT;
+        }
+    });
+
+    const textNodes = [];
+    while (walker.nextNode()) textNodes.push(walker.currentNode);
+    textNodes.forEach(node => furiganizeTextNode(node, dictionary));
+}
+
+function applyFuriganaToMateri(body) {
+    if (!body) return;
+    applyFurigana(body, { dictionary: true });
+}
 
 function normalizeMateriContent(body) {
     body.querySelectorAll("[style]").forEach(element => element.removeAttribute("style"));
@@ -941,12 +1527,102 @@ function normalizeMateriContent(body) {
     });
 }
 
+function buildMateriSections(body) {
+    if (!body) return [];
+
+    const nodes = Array.from(body.childNodes);
+    const sections = [];
+    let current = null;
+
+    const startSection = kind => {
+        current = document.createElement("section");
+        current.className = "materi-section";
+        current.dataset.sectionKind = kind;
+        body.appendChild(current);
+        sections.push(current);
+        return current;
+    };
+
+    for (const node of nodes) {
+        const isHeading = node.nodeType === Node.ELEMENT_NODE && node.tagName === "H4";
+        if (isHeading) {
+            startSection(classifyMateriSection(node.textContent));
+            current.appendChild(node);
+            continue;
+        }
+        if (!current) startSection("intro");
+        current.appendChild(node);
+    }
+
+    return sections;
+}
+
+function classifyMateriSection(label) {
+    const text = String(label).toLowerCase();
+    if (/kosakata|goi|語彙/.test(text)) return "kosakata";
+    if (/percakapan|kaiwa|dialog|会話/.test(text)) return "kaiwa";
+    if (/catatan|note|memo|ringkasan/.test(text)) return "catatan";
+    if (/pola kalimat|tata bahasa|bunpou|grammar|文型|文法/.test(text)) return "bunpou";
+    return "lainnya";
+}
+
+function isMateriSectionVisible(kind, layout) {
+    if (layout === "kosakata") return kind === "kosakata";
+    if (layout === "bunpou") return kind === "bunpou" || kind === "catatan" || kind === "lainnya";
+    return true;
+}
+
+function syncReaderToc(layout) {
+    const toc = byId("materi-toc");
+    if (!toc) return;
+
+    let visible = 0;
+    toc.querySelectorAll(".toc-pill").forEach(button => {
+        const isVisible = isMateriSectionVisible(button.dataset.sectionKind || "lainnya", layout);
+        button.classList.toggle("hidden", !isVisible);
+        if (isVisible) visible++;
+    });
+    toc.classList.toggle("hidden", visible < 2);
+}
+
+function syncMateriLayoutButtons(layout) {
+    document.querySelectorAll('[data-action="set-materi-layout"]').forEach(button => {
+        button.setAttribute("aria-pressed", String(button.dataset.layout === layout));
+    });
+}
+
+function applyMateriLayout(layout) {
+    const safeLayout = MATERI_LAYOUTS.includes(layout) ? layout : "gabungan";
+    const body = byId("materi-body");
+    if (body) body.dataset.layout = safeLayout;
+    syncReaderToc(safeLayout);
+    syncMateriLayoutButtons(safeLayout);
+    requestAnimationFrame(updateReadingProgress);
+}
+
+function setMateriLayout(layout) {
+    if (!MATERI_LAYOUTS.includes(layout) || currentMateriKey === "kana") return;
+
+    const settings = getSettings();
+    if (settings.materiLayout !== layout) {
+        settings.materiLayout = layout;
+        saveSettings(settings);
+    }
+
+    const scrollY = window.scrollY;
+    applyMateriLayout(layout);
+    requestAnimationFrame(() => window.scrollTo({ top: scrollY, behavior: "auto" }));
+    playSfx("click");
+    showToast(`Tampilan: ${MATERI_LAYOUT_LABELS[layout]}.`, "info");
+}
+
 function buildReaderToc(body) {
     const toc = byId("materi-toc");
     if (!toc) return;
 
     toc.innerHTML = "";
     const headings = Array.from(body.querySelectorAll("h4"));
+    toc.classList.toggle("hidden", headings.length < 2);
     if (headings.length < 2) return;
 
     headings.forEach((heading, index) => {
@@ -957,6 +1633,7 @@ function buildReaderToc(body) {
         button.className = "toc-pill";
         button.dataset.action = "toc-jump";
         button.dataset.target = id;
+        button.dataset.sectionKind = heading.closest(".materi-section")?.dataset.sectionKind || "lainnya";
         button.textContent = heading.textContent.trim();
         toc.appendChild(button);
     });
@@ -991,6 +1668,7 @@ function showMateri(key) {
             <span class="meta-pill">46 + 46 huruf</span>
             <span class="meta-pill">Tabel + cara baca</span>
             <span class="meta-pill">2 kuis kana</span>
+            <button type="button" class="meta-pill meta-toggle" data-action="toggle-furigana" aria-pressed="true">ふ Furigana: <b data-furigana-state>ON</b></button>
         `;
     } else {
         const info = chapterInfo[normalized] || { title: `Bab ${normalized}`, jp: "", topic: "" };
@@ -1000,18 +1678,37 @@ function showMateri(key) {
         metaEl.innerHTML = `
             <span class="meta-pill">Bab ${normalized}</span>
             <span class="meta-pill">${info.topic || "Ringkasan"}</span>
-            <span class="meta-pill">10 soal</span>
+            <span class="meta-pill">10 soal + kanji</span>
+            <button type="button" class="meta-pill meta-toggle" data-action="toggle-furigana" aria-pressed="true">ふ Furigana: <b data-furigana-state>ON</b></button>
         `;
     }
+
+    applyFurigana(kickerEl, { dictionary: true });
+    applyFurigana(jpEl, { dictionary: true });
 
     if (content) {
         bodyEl.innerHTML = content;
         normalizeMateriContent(bodyEl);
+        if (normalized !== "kana") buildMateriSections(bodyEl);
         buildReaderToc(bodyEl);
+        applyFuriganaToMateri(bodyEl);
+
+        if (normalized === "kana") {
+            delete bodyEl.dataset.layout;
+            byId("materi-layout-switch")?.classList.add("hidden");
+        } else {
+            byId("materi-layout-switch")?.classList.remove("hidden");
+            applyMateriLayout(getSettings().materiLayout);
+        }
     } else {
         bodyEl.innerHTML = "<p>Materi untuk bab ini belum tersedia.</p>";
         byId("materi-toc").innerHTML = "";
+        byId("materi-toc").classList.add("hidden");
+        byId("materi-layout-switch")?.classList.add("hidden");
+        delete bodyEl.dataset.layout;
     }
+
+    syncFuriganaButtons();
 
     if (stampEl) {
         stampEl.textContent = wasRead ? "既読" : "読了";
@@ -1071,10 +1768,11 @@ function updateReaderCta() {
     container.innerHTML = `
         <div>
             <h3>Uji pemahaman Bab ${number}</h3>
-            <p>${info ? info.topic : "10 soal pilihan ganda"} · 10 soal · penjelasan tiap jawaban.</p>
+            <p>${info ? info.topic : "10 soal pilihan ganda"} · kuis tata bahasa + kuis kanji · penjelasan tiap jawaban.</p>
         </div>
         <div class="reader-cta-actions">
-            <button type="button" class="btn btn-primary" data-action="start-quiz" data-type="grammar" data-key="${number}">Mulai kuis bab ${number}</button>
+            <button type="button" class="btn btn-primary" data-action="start-quiz" data-type="grammar" data-key="${number}">Kuis bab ${number}</button>
+            <button type="button" class="btn btn-ghost" data-action="start-quiz" data-type="kanji" data-key="${number}">Kuis kanji ${number}</button>
         </div>
     `;
 }
@@ -1118,22 +1816,42 @@ function jumpToReaderSection(targetId) {
    KUIS
    ============================================================ */
 
-function shuffleArray(items) {
+function shuffleArray(items, random = Math.random) {
     const array = [...items];
     for (let i = array.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const j = Math.floor(random() * (i + 1));
         [array[i], array[j]] = [array[j], array[i]];
     }
     return array;
 }
 
-function buildKanaQuestions(rawData, count) {
-    const pool = shuffleArray(rawData).slice(0, Math.min(count, rawData.length));
+function hashString(text) {
+    let hash = 2166136261;
+    for (let index = 0; index < text.length; index++) {
+        hash ^= text.charCodeAt(index);
+        hash = Math.imul(hash, 16777619);
+    }
+    return hash >>> 0;
+}
+
+function makeSeededRandom(seed) {
+    let state = seed >>> 0;
+    return function random() {
+        state = (state + 0x6D2B79F5) >>> 0;
+        let value = state;
+        value = Math.imul(value ^ (value >>> 15), value | 1);
+        value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+        return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+function buildKanaQuestions(rawData, count, random = Math.random) {
+    const pool = shuffleArray(rawData, random).slice(0, Math.min(count, rawData.length));
     const allRomaji = [...new Set(rawData.map(item => item.romaji))];
 
     return pool.map(item => {
-        const distractors = shuffleArray(allRomaji.filter(romaji => romaji !== item.romaji)).slice(0, 3);
-        const options = shuffleArray([item.romaji, ...distractors]);
+        const distractors = shuffleArray(allRomaji.filter(romaji => romaji !== item.romaji), random).slice(0, 3);
+        const options = shuffleArray([item.romaji, ...distractors], random);
         return {
             q: `Tebak huruf: ${item.char}`,
             options: options,
@@ -1143,8 +1861,165 @@ function buildKanaQuestions(rawData, count) {
     });
 }
 
+function buildOptionSet(correct, pool, random = Math.random) {
+    const correctValue = String(correct).trim();
+    const options = [correctValue];
+    const seen = new Set([correctValue.toLowerCase()]);
+
+    for (const candidate of shuffleArray(pool, random)) {
+        const value = String(candidate).trim();
+        if (!value) continue;
+        const key = value.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        options.push(value);
+        if (options.length >= 4) break;
+    }
+
+    return shuffleArray(options, random);
+}
+
+function createKanjiQuestion(entry, kind, allEntries, random = Math.random) {
+    const readings = allEntries.map(item => item.reading);
+    const meanings = allEntries.map(item => item.meaning);
+    const words = allEntries.map(item => item.word);
+    let correct = entry.reading;
+    let pool = readings;
+    let q = `Kanji 「${entry.word}」 dibaca apa?`;
+
+    switch (kind) {
+        case "reading-kanji":
+            correct = entry.word;
+            pool = words;
+            q = `Kanji yang dibaca 「${entry.reading}」 adalah...`;
+            break;
+        case "meaning-kanji":
+            correct = entry.word;
+            pool = words;
+            q = `Kanji untuk arti "${entry.meaning}" adalah...`;
+            break;
+        case "kanji-meaning":
+            correct = entry.meaning;
+            pool = meanings;
+            q = `Apa arti kanji 「${entry.word}」?`;
+            break;
+        case "reading-meaning":
+            correct = entry.meaning;
+            pool = meanings;
+            q = `Kata yang dibaca 「${entry.reading}」 berarti...`;
+            break;
+        default:
+            break;
+    }
+
+    const options = buildOptionSet(correct, pool, random);
+
+    return {
+        q: q,
+        options: options,
+        correct: Math.max(0, options.indexOf(correct)),
+        exp: `「${entry.word}」 dibaca ${entry.reading} dan berarti ${entry.meaning}.`
+    };
+}
+
+function buildKanjiQuestions(entries, count, allEntries = getKanjiPool(), random = Math.random) {
+    if (!Array.isArray(entries) || !entries.length) return [];
+
+    const total = Math.min(count, entries.length * 2);
+    const shuffledEntries = shuffleArray(entries, random);
+    const kinds = shuffleArray(KANJI_QUESTION_KINDS, random);
+    const prompts = Array.from({ length: total }, (_, index) => ({
+        entry: shuffledEntries[index % shuffledEntries.length],
+        kind: kinds[index % kinds.length]
+    }));
+
+    return shuffleArray(prompts, random).map(({ entry, kind }) => (
+        createKanjiQuestion(entry, kind, allEntries, random)
+    ));
+}
+
+function getKanaPool() {
+    return [
+        ...(Array.isArray(hiraganaData) ? hiraganaData : []),
+        ...(Array.isArray(katakanaData) ? katakanaData : [])
+    ];
+}
+
+function buildGrammarDailyPool(random) {
+    const pool = [];
+    for (let number = 1; number <= 25; number++) {
+        const bank = questionsDatabase[number];
+        if (!Array.isArray(bank)) continue;
+        bank.forEach(item => {
+            if (!item || !Array.isArray(item.options) || item.options.length < 2) return;
+            pool.push({ ...item, options: [...item.options] });
+        });
+    }
+    return shuffleArray(pool, random);
+}
+
+function uniqueKanjiEntries(entries, random) {
+    const seen = new Set();
+    return shuffleArray(entries, random).filter(entry => {
+        const key = `${entry.word}|${entry.reading}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
+}
+
+function buildKanjiQuestionSet(count, random, kinds = KANJI_QUESTION_KINDS) {
+    const allEntries = getKanjiPool();
+    const entries = uniqueKanjiEntries(allEntries, random);
+    const kindOrder = shuffleArray(kinds, random);
+
+    return entries.slice(0, Math.min(count, entries.length)).map((entry, index) => (
+        createKanjiQuestion(entry, kindOrder[index % kindOrder.length], allEntries, random)
+    ));
+}
+
+function buildDailyQuestions(dateKey = getTodayKey(), theme = getDailyTheme()) {
+    const random = makeSeededRandom(hashString(`nihongo-daily-v2-${dateKey}-${theme.id}`));
+    let questions = [];
+
+    if (theme.id === "grammar") {
+        questions = buildGrammarDailyPool(random).slice(0, DAILY_QUESTION_COUNT);
+    } else if (theme.id === "kanji") {
+        questions = buildKanjiQuestionSet(DAILY_QUESTION_COUNT, random);
+    } else if (theme.id === "vocab") {
+        questions = buildKanjiQuestionSet(DAILY_QUESTION_COUNT, random, DAILY_VOCAB_KINDS);
+    } else if (theme.id === "kana") {
+        questions = buildKanaQuestions(getKanaPool(), DAILY_QUESTION_COUNT, random);
+    } else {
+        questions = [
+            ...buildGrammarDailyPool(random).slice(0, 10),
+            ...buildKanjiQuestionSet(8, random),
+            ...buildKanaQuestions(getKanaPool(), 7, random)
+        ];
+    }
+
+    if (questions.length < DAILY_QUESTION_COUNT) {
+        const fillers = buildGrammarDailyPool(makeSeededRandom(hashString(`nihongo-daily-fill-${dateKey}`)))
+            .filter(question => !questions.some(existing => existing.q === question.q));
+        questions = [...questions, ...fillers.slice(0, DAILY_QUESTION_COUNT - questions.length)];
+    }
+
+    return shuffleArray(questions, random).slice(0, DAILY_QUESTION_COUNT).map(question => ({
+        ...question,
+        options: [...question.options]
+    }));
+}
+
 function cleanOption(option) {
     return String(option).replace(/^[A-D]\.\s*/, "");
+}
+
+function escapeHtml(value) {
+    return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
 }
 
 function startQuiz(type, identifier) {
@@ -1153,47 +2028,71 @@ function startQuiz(type, identifier) {
         type = "grammar";
     }
 
-    if (type !== "grammar" && type !== "kana") return;
+    if (!["grammar", "kana", "kanji", "daily"].includes(type)) return;
 
     let preparedQuestions = [];
     let modeTag = "";
+    let quizLabel = "";
+    let startingLives = TOTAL_LIVES;
 
     if (type === "grammar") {
         const chapterNumber = Number(identifier);
         const source = questionsDatabase[chapterNumber] || [];
         preparedQuestions = source.map(item => ({ ...item, options: [...item.options] }));
         modeTag = `BAB ${pad2(chapterNumber)}`;
+        quizLabel = `Bab ${chapterNumber} · ${chapterInfo[chapterNumber]?.title || "Kuis"}`;
+    } else if (type === "kanji") {
+        const chapterNumber = Number(identifier);
+        preparedQuestions = buildKanjiQuestions(getKanjiByChapter()[chapterNumber] || [], KANJI_QUIZ_LENGTH);
+        modeTag = `漢字 · BAB ${pad2(chapterNumber)}`;
+        quizLabel = `Kuis Kanji Bab ${chapterNumber} · ${chapterInfo[chapterNumber]?.title || "Kanji"}`;
+    } else if (type === "daily") {
+        const dailyTheme = getDailyTheme();
+        preparedQuestions = buildDailyQuestions(getTodayKey(), dailyTheme);
+        modeTag = `HARIAN · ${dailyTheme.jp}`;
+        quizLabel = `Tantangan Harian · ${dailyTheme.label} · ${formatDailyDate()}`;
+        startingLives = DAILY_LIVES;
     } else {
         const script = identifier === "katakana" ? "katakana" : "hiragana";
         const rawData = script === "hiragana" ? hiraganaData : katakanaData;
         preparedQuestions = buildKanaQuestions(rawData || [], KANA_QUIZ_LENGTH);
         modeTag = script.toUpperCase();
+        quizLabel = `Kuis ${script === "hiragana" ? "Hiragana" : "Katakana"} · ${script === "hiragana" ? "ひらがな" : "カタカナ"}`;
     }
 
     if (!preparedQuestions.length) {
         showToast("Soal untuk kategori ini belum tersedia.", "warn");
-        showQuizMenu();
+        if (type === "kanji") {
+            showKanjiMenu();
+        } else {
+            showQuizMenu();
+        }
         return;
     }
 
     quizType = type;
-    currentQuizIdentifier = type === "grammar" ? Number(identifier) : identifier;
+    document.body.dataset.quizMode = type;
+    if (type === "grammar" || type === "kanji") {
+        currentQuizIdentifier = Number(identifier);
+    } else if (type === "daily") {
+        currentQuizIdentifier = getTodayKey();
+    } else {
+        currentQuizIdentifier = identifier;
+    }
     lastQuiz = { type: type, identifier: currentQuizIdentifier };
     currentQuestions = preparedQuestions;
     currentQuestionIndex = 0;
-    lives = TOTAL_LIVES;
+    lives = startingLives;
+    maxLives = startingLives;
     score = 0;
     combo = 0;
     bestCombo = 0;
     wrongAnswers = 0;
     answered = false;
 
-    const label = type === "kana"
-        ? `Kuis ${identifier === "hiragana" ? "Hiragana" : "Katakana"} · ${identifier === "hiragana" ? "ひらがな" : "カタカナ"}`
-        : `Bab ${identifier} · ${chapterInfo[identifier]?.title || "Kuis"}`;
-
-    byId("quiz-title").textContent = label;
+    byId("quiz-title").textContent = quizLabel;
     byId("quiz-mode-tag").textContent = modeTag;
+    byId("quiz-furigana-note").classList.toggle("hidden", type !== "kanji");
     byId("score-display").textContent = "0";
     updateCombo();
 
@@ -1205,12 +2104,12 @@ function renderHearts(breakingIndex = -1) {
     const container = byId("lives-display");
     if (!container) return;
 
-    container.innerHTML = Array.from({ length: TOTAL_LIVES }, (_, index) => {
+    container.innerHTML = Array.from({ length: maxLives }, (_, index) => {
         const emptyClass = index >= lives ? " is-empty" : "";
         const breakingClass = index === breakingIndex ? " is-breaking" : "";
         return `<span class="heart${emptyClass}${breakingClass}">${HEART_SVG}</span>`;
     }).join("");
-    container.setAttribute("aria-label", `${lives} nyawa tersisa`);
+    container.setAttribute("aria-label", `${lives} dari ${maxLives} nyawa tersisa`);
 }
 
 function updateCombo(bump = false) {
@@ -1237,7 +2136,11 @@ function showQuestion() {
 
     byId("question-number").textContent = `${currentQuestionIndex + 1}/${total}`;
     byId("question-index-big").textContent = pad2(currentQuestionIndex + 1);
-    byId("question-text").textContent = question.q;
+
+    const questionText = byId("question-text");
+    questionText.textContent = question.q;
+    if (quizType !== "kanji") applyFurigana(questionText);
+
     byId("score-display").textContent = String(score);
     renderHearts();
     updateCombo();
@@ -1248,11 +2151,12 @@ function showQuestion() {
         return `
             <button type="button" class="option-btn" data-action="answer" data-index="${index}">
                 <span class="option-key">${letter}</span>
-                <span class="option-text">${cleanOption(option)}</span>
+                <span class="option-text">${escapeHtml(cleanOption(option))}</span>
                 <span class="option-mark" aria-hidden="true"></span>
             </button>
         `;
     }).join("");
+    if (quizType !== "kanji") applyFurigana(optionsContainer);
 
     const explanation = byId("explanation-box");
     explanation.className = "explanation hidden";
@@ -1339,9 +2243,16 @@ function checkAnswer(selectedIndex) {
     }
 
     byId("score-display").textContent = String(score);
-    byId("lives-display").setAttribute("aria-label", `${lives} nyawa tersisa`);
-    byId("correct-answer").textContent = `Jawaban benar: ${cleanOption(question.options[question.correct])}`;
-    byId("explanation-text").textContent = question.exp;
+    byId("lives-display").setAttribute("aria-label", `${lives} dari ${maxLives} nyawa tersisa`);
+
+    const correctAnswerEl = byId("correct-answer");
+    correctAnswerEl.textContent = `Jawaban benar: ${cleanOption(question.options[question.correct])}`;
+    if (quizType !== "kanji") applyFurigana(correctAnswerEl);
+
+    const explanationTextEl = byId("explanation-text");
+    explanationTextEl.textContent = question.exp;
+    if (quizType !== "kanji") applyFurigana(explanationTextEl);
+
     byId("quiz-progress").style.width = `${((currentQuestionIndex + 1) / currentQuestions.length) * 100}%`;
 
     const nextBtn = byId("next-btn");
@@ -1395,15 +2306,25 @@ function animateScore(target) {
 function endQuiz() {
     const total = currentQuestions.length;
     const percent = total ? Math.round((score / total) * 100) : 0;
-    const key = quizType === "kana"
-        ? `kana-${currentQuizIdentifier}`
-        : `grammar-${currentQuizIdentifier}`;
-    const result = saveBestScore(key, score, total);
-    const best = getBestScore(key);
-
     const perfect = score === total && total > 0;
     const gameOver = lives <= 0;
     const passed = percent >= 70;
+
+    let saveResult = { isRecord: false };
+    let best = null;
+    let dailyOutcome = null;
+
+    if (quizType === "daily") {
+        dailyOutcome = updateDailyRecord(score, total, perfect);
+    } else {
+        const key = quizType === "kana"
+            ? `kana-${currentQuizIdentifier}`
+            : quizType === "kanji"
+                ? `kanji-${currentQuizIdentifier}`
+                : `grammar-${currentQuizIdentifier}`;
+        saveResult = saveBestScore(key, score, total);
+        best = getBestScore(key);
+    }
 
     let summary = "Selesai!";
     let stamp = "復習";
@@ -1426,6 +2347,19 @@ function endQuiz() {
         message = "Kerja bagus. Sedikit lagi menuju sempurna — jaga combo-mu tetap hidup.";
     }
 
+    if (quizType === "daily") {
+        const dailyTheme = getDailyTheme();
+        if (perfect) {
+            message = `Tantangan ${dailyTheme.label} tuntas sempurna. Skor penuh tercatat untuk hari ini.`;
+        } else if (gameOver) {
+            message = `Nyawa habis di soal ${currentQuestionIndex + 1}. Set tantangan ${dailyTheme.label} hari ini tetap sama — coba lagi setelah baca ulang materi.`;
+        } else if (passed) {
+            message = `Tantangan ${dailyTheme.label} berhasil! Hadiah XP harianmu sudah aman.`;
+        } else {
+            message = `Butuh 70% untuk mengklaim bonus XP. Set ${dailyTheme.label} hari ini tetap sama, jadi kamu bisa langsung mencoba lagi.`;
+        }
+    }
+
     const stampEl = byId("result-stamp");
     stampEl.textContent = stamp;
     stampEl.className = `result-stamp ${stampClass}`.trim();
@@ -1446,26 +2380,50 @@ function endQuiz() {
     `;
 
     const bestEl = byId("result-best");
-    if (best) {
-        bestEl.innerHTML = `Skor terbaik: ${best.score}/${best.total}${result.isRecord ? '<span class="record-badge">Rekor baru</span>' : ""}`;
+    if (quizType === "daily") {
+        const record = getDailyRecord();
+        bestEl.innerHTML = record
+            ? `Tema ${getDailyTheme().label} · skor terbaik hari ini: ${record.bestScore}/${record.total}${record.perfect ? '<span class="record-badge">Sempurna</span>' : ""}`
+            : "";
+    } else if (best) {
+        bestEl.innerHTML = `Skor terbaik: ${best.score}/${best.total}${saveResult.isRecord ? '<span class="record-badge">Rekor baru</span>' : ""}`;
     } else {
         bestEl.textContent = "";
     }
 
+    const rewardEl = byId("daily-reward");
+    rewardEl.className = "daily-reward hidden";
+    rewardEl.textContent = "";
+    if (quizType === "daily") {
+        const record = dailyOutcome?.record || getDailyRecord();
+        if (dailyOutcome && dailyOutcome.earned > 0) {
+            rewardEl.className = "daily-reward is-earned";
+            rewardEl.innerHTML = `Bonus harian <strong>+${dailyOutcome.earned} XP</strong> ditambahkan ke levelmu.`;
+        } else if (record && record.passed && record.xpEarned > 0) {
+            rewardEl.className = "daily-reward is-claimed";
+            rewardEl.textContent = `Bonus harian hari ini sudah diklaim: +${record.xpEarned} XP. Main lagi tidak menambah XP.`;
+        } else {
+            rewardEl.className = "daily-reward is-pending";
+            rewardEl.textContent = "Lulus minimal 70% untuk membuka bonus XP hari ini.";
+        }
+    }
+
     const reviewBtn = byId("result-review-btn");
-    if (quizType === "grammar") {
+    if (quizType === "grammar" || quizType === "kanji") {
         reviewBtn.textContent = `Baca ulang Bab ${currentQuizIdentifier} →`;
         reviewBtn.dataset.key = String(currentQuizIdentifier);
+    } else if (quizType === "daily") {
+        reviewBtn.textContent = "Buka daftar materi →";
+        reviewBtn.dataset.key = "menu";
     } else {
         reviewBtn.textContent = "Buka tabel kana →";
         reviewBtn.dataset.key = "kana";
     }
 
-    renderQuizMenu();
-    renderMain();
     showScreen("result-screen");
 
-    if (perfect || result.isRecord) {
+    const celebrate = perfect || saveResult.isRecord || Boolean(dailyOutcome && dailyOutcome.earned > 0);
+    if (celebrate) {
         launchConfetti(perfect ? 80 : 48);
     }
     playSfx(gameOver ? "lose" : perfect ? "win" : "correct");
@@ -1484,6 +2442,7 @@ function requestExitQuiz() {
         showQuizMenu();
         return;
     }
+    const returnToKanji = quizType === "kanji";
     openModal({
         kicker: "KELUAR KUIS",
         title: "Tinggalkan arena?",
@@ -1492,14 +2451,22 @@ function requestExitQuiz() {
         danger: true,
         onConfirm: () => {
             currentQuestions = [];
-            showQuizMenu();
+            if (returnToKanji) {
+                showKanjiMenu();
+            } else {
+                showQuizMenu();
+            }
             showToast("Kuis dihentikan.", "warn");
         }
     });
 }
 
 function reviewMateriFromResult() {
-    const key = byId("result-review-btn")?.dataset.key || (quizType === "grammar" ? currentQuizIdentifier : "kana");
+    const key = byId("result-review-btn")?.dataset.key || (quizType === "grammar" || quizType === "kanji" ? currentQuizIdentifier : "kana");
+    if (key === "menu" || quizType === "daily") {
+        showMateriMenu();
+        return;
+    }
     showMateri(key === "kana" ? "kana" : Number(key));
 }
 
@@ -1512,26 +2479,28 @@ function requestReset() {
     openModal({
         kicker: "RESET PROGRES",
         title: "Hapus semua progres?",
-        message: "Materi yang sudah dibaca, skor terbaik, dan riwayat lanjutkan akan dihapus. Pengaturan suara tetap disimpan. Tindakan ini tidak bisa dibatalkan.",
+        message: "Materi yang sudah dibaca, skor terbaik (termasuk kanji), riwayat lanjutkan, dan bonus tantangan harian akan dihapus. Pengaturan suara, tema, furigana, dan mode tampilan materi tetap disimpan. Tindakan ini tidak bisa dibatalkan.",
         confirmText: "Hapus progres",
         danger: true,
         onConfirm: () => {
             resetProgressData();
             ui.materiRange = "all";
             ui.quizRange = "all";
+            ui.kanjiRange = "all";
             ui.materiQuery = "";
             ui.quizQuery = "";
+            ui.kanjiQuery = "";
             const materiSearch = byId("materi-search");
             const quizSearch = byId("quiz-search");
+            const kanjiSearch = byId("kanji-search");
             if (materiSearch) materiSearch.value = "";
             if (quizSearch) quizSearch.value = "";
+            if (kanjiSearch) kanjiSearch.value = "";
             document.querySelectorAll(".search-clear").forEach(button => button.classList.add("hidden"));
             currentMateriKey = null;
             currentQuestions = [];
             lastQuiz = null;
             renderMain();
-            renderMateriMenu();
-            renderQuizMenu();
             showScreen("main-menu-screen");
             showToast("Progres belajar sudah direset.", "success");
         }
@@ -1556,6 +2525,10 @@ document.addEventListener("click", event => {
             playSfx("click");
             showQuizMenu();
             break;
+        case "show-kanji-menu":
+            playSfx("click");
+            showKanjiMenu();
+            break;
         case "open-materi": {
             playSfx("click");
             const key = trigger.dataset.key === "kana" ? "kana" : Number(trigger.dataset.key);
@@ -1564,15 +2537,22 @@ document.addEventListener("click", event => {
         }
         case "start-quiz": {
             const type = trigger.dataset.type;
-            const key = type === "grammar" ? Number(trigger.dataset.key) : trigger.dataset.key;
+            const key = type === "grammar" || type === "kanji" ? Number(trigger.dataset.key) : trigger.dataset.key;
             startQuiz(type, key);
             break;
         }
+        case "start-daily":
+            playSfx("click");
+            startQuiz("daily");
+            break;
         case "set-materi-range":
             setMenuRange("materi", trigger.dataset.range);
             break;
         case "set-quiz-range":
             setMenuRange("quiz", trigger.dataset.range);
+            break;
+        case "set-kanji-range":
+            setMenuRange("kanji", trigger.dataset.range);
             break;
         case "clear-search":
             clearSearch(trigger.dataset.type);
@@ -1582,6 +2562,9 @@ document.addEventListener("click", event => {
             break;
         case "toc-jump":
             jumpToReaderSection(trigger.dataset.target);
+            break;
+        case "set-materi-layout":
+            setMateriLayout(trigger.dataset.layout);
             break;
         case "prev-materi":
             prevMateri();
@@ -1611,6 +2594,12 @@ document.addEventListener("click", event => {
             break;
         case "toggle-sound":
             toggleSound();
+            break;
+        case "toggle-furigana":
+            toggleFurigana();
+            break;
+        case "toggle-theme":
+            toggleTheme();
             break;
         case "open-reset":
             requestReset();
@@ -1646,11 +2635,14 @@ function handleGlobalKeydown(event) {
     const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 
     if (!typing && event.key === "/") {
-        const targetId = byId("materi-menu-screen").classList.contains("is-active")
-            ? "materi-search"
-            : byId("quiz-menu-screen").classList.contains("is-active")
-                ? "quiz-search"
-                : null;
+        let targetId = null;
+        if (byId("materi-menu-screen").classList.contains("is-active")) {
+            targetId = "materi-search";
+        } else if (byId("quiz-menu-screen").classList.contains("is-active")) {
+            targetId = "quiz-search";
+        } else if (byId("kanji-menu-screen").classList.contains("is-active")) {
+            targetId = "kanji-search";
+        }
         if (targetId) {
             event.preventDefault();
             byId(targetId)?.focus();
@@ -1689,17 +2681,28 @@ function handleScroll() {
     });
 }
 
+function warmCaches() {
+    const run = () => getKanjiByChapter();
+    if ("requestIdleCallback" in window) {
+        window.requestIdleCallback(run, { timeout: 3000 });
+    } else {
+        window.setTimeout(run, 1200);
+    }
+}
+
 function init() {
+    syncTheme();
     syncSoundButtons();
+    syncFuriganaButtons();
     renderMain();
-    renderMateriMenu();
-    renderQuizMenu();
     bindSearchInput("materi");
     bindSearchInput("quiz");
+    bindSearchInput("kanji");
     document.addEventListener("keydown", handleGlobalKeydown);
     window.addEventListener("scroll", handleScroll, { passive: true });
     window.addEventListener("resize", updateReadingProgress);
     showScreen("main-menu-screen");
+    warmCaches();
 }
 
 if (document.readyState === "loading") {

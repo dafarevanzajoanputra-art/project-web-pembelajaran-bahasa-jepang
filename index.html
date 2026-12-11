@@ -1,10 +1,26 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#f3ead8">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23c84437'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='30' font-weight='bold' text-anchor='middle' fill='%23fbf6ea'%3EN5%3C/text%3E%3C/svg%3E">
     <title>Nihongo Notebook — Belajar N5</title>
+    <script>
+        // Terapkan tema & furigana sebelum CSS dimuat agar tidak berkedip.
+        (() => {
+            try {
+                const settings = JSON.parse(localStorage.getItem("n5-settings") || "{}");
+                const theme = settings.theme === "dark" ? "dark" : "light";
+                document.documentElement.dataset.theme = theme;
+                if (settings.furigana === false) document.documentElement.classList.add("furigana-off");
+                const meta = document.querySelector('meta[name="theme-color"]');
+                if (meta) meta.setAttribute("content", theme === "dark" ? "#17140f" : "#f3ead8");
+            } catch (error) {
+                document.documentElement.dataset.theme = "light";
+            }
+        })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@400;600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -24,6 +40,17 @@
             </span>
         </button>
         <div class="topbar-actions">
+            <button type="button" class="icon-btn theme-btn" data-action="toggle-theme" aria-pressed="false" aria-label="Aktifkan mode gelap" title="Aktifkan mode gelap">
+                <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/>
+                </svg>
+                <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/>
+                </svg>
+            </button>
+            <button type="button" class="icon-btn furigana-btn" data-action="toggle-furigana" aria-pressed="true" aria-label="Sembunyikan furigana" title="Sembunyikan furigana">
+                <span class="furigana-glyph" aria-hidden="true">あ</span>
+            </button>
             <button type="button" class="icon-btn sound-btn" data-action="toggle-sound" aria-pressed="true" title="Matikan suara">
                 <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M11 5 6.5 9H3v6h3.5L11 19V5Z"/><path d="M15 8.5a5 5 0 0 1 0 7"/><path d="M17.5 6a8.5 8.5 0 0 1 0 12"/>
@@ -50,7 +77,8 @@
                     <p class="hero-desc">Buku catatan dan arcade kuis untuk menaklukkan 25 bab N5. Baca ringkasannya, jawab soalnya, lalu kumpulkan cap.</p>
                     <div class="hero-chips">
                         <span class="chip">25 bab</span>
-                        <span class="chip">250 soal</span>
+                        <span class="chip">520 soal</span>
+                        <span class="chip">25 kuis kanji</span>
                         <span class="chip">92 kana</span>
                     </div>
                     <div class="hero-actions">
@@ -86,6 +114,8 @@
                 <div id="main-level" class="level-card"></div>
                 <div id="continue-box" class="continue-card"></div>
             </div>
+
+            <div id="daily-home" class="daily-slot"></div>
 
             <div class="mode-grid">
                 <button type="button" class="mode-card mode-learn" data-action="show-materi-menu">
@@ -155,6 +185,13 @@
                 <div id="reader-stamp" class="reader-stamp" aria-hidden="true">読了</div>
             </header>
 
+            <div id="materi-layout-switch" class="reader-layout hidden" role="group" aria-label="Pilih bagian materi">
+                <span class="reader-layout-label">Tampilan</span>
+                <button type="button" class="layout-option" data-action="set-materi-layout" data-layout="kosakata" aria-pressed="false"><span class="layout-jp" aria-hidden="true">語彙</span>Kosakata</button>
+                <button type="button" class="layout-option" data-action="set-materi-layout" data-layout="bunpou" aria-pressed="false"><span class="layout-jp" aria-hidden="true">文法</span>Bunpou</button>
+                <button type="button" class="layout-option" data-action="set-materi-layout" data-layout="gabungan" aria-pressed="true"><span class="layout-jp" aria-hidden="true">全部</span>Gabungan</button>
+            </div>
+
             <div id="materi-toc" class="reader-toc"></div>
             <article id="materi-body" class="content"></article>
             <div id="reader-cta" class="reader-cta"></div>
@@ -182,9 +219,22 @@
                 <div>
                     <span class="eyebrow">遊び場 · ARCADE KUIS</span>
                     <h1 tabindex="-1">Pilih tantangan</h1>
-                    <p class="lead">Sepuluh soal, tiga nyawa, satu combo. Skor terbaikmu tersimpan otomatis.</p>
+                    <p class="lead">Tata bahasa, kana, dan kanji. Ada juga tantangan harian 25 soal dengan tema berganti dan hadiah XP besar.</p>
                 </div>
                 <div id="quiz-menu-stat" class="screen-stat"></div>
+            </div>
+
+            <div class="quiz-features">
+                <div id="daily-quiz" class="daily-slot daily-slot--compact"></div>
+                <button type="button" class="kanji-feature" data-action="show-kanji-menu">
+                    <span class="kanji-feature-ghost" aria-hidden="true">漢</span>
+                    <span class="kanji-feature-copy">
+                        <span class="micro-label">KUIS KANJI · 漢字</span>
+                        <strong>25 bab, 10 soal</strong>
+                        <span>Latih bacaan dan arti kanji dari kosakata tiap bab.</span>
+                    </span>
+                    <span class="kanji-feature-arrow" aria-hidden="true">→</span>
+                </button>
             </div>
 
             <div class="menu-toolbar">
@@ -201,13 +251,40 @@
             <div id="quiz-list" class="lesson-list"></div>
         </section>
 
-        <!-- 5. KUIS AKTIF -->
+        <!-- 5. MENU KANJI -->
+        <section id="kanji-menu-screen" class="screen">
+            <div class="screen-head">
+                <button type="button" class="back-link back-link--solid" data-action="show-quiz-menu">← Arcade kuis</button>
+                <div>
+                    <span class="eyebrow">漢字 · KUIS KANJI</span>
+                    <h1 tabindex="-1">Tantangan kanji</h1>
+                    <p class="lead">Pilih bab. Setiap kuis berisi 10 soal bacaan dan arti kanji dari kosakata bab itu. Furigana otomatis dimatikan agar kamu benar-benar menguji ingatan.</p>
+                </div>
+                <div id="kanji-menu-stat" class="screen-stat"></div>
+            </div>
+
+            <div class="menu-toolbar">
+                <label class="search-wrap">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+                    </svg>
+                    <input id="kanji-search" type="search" placeholder="Cari bab atau kanji…" autocomplete="off">
+                    <button type="button" class="search-clear hidden" data-action="clear-search" data-type="kanji" aria-label="Bersihkan pencarian">×</button>
+                </label>
+                <div id="kanji-tabs" class="filter-tabs" role="tablist" aria-label="Filter rentang bab"></div>
+            </div>
+
+            <div id="kanji-list" class="lesson-list"></div>
+        </section>
+
+        <!-- 6. KUIS AKTIF -->
         <section id="quiz-screen" class="screen">
             <div class="quiz-arena">
                 <div class="quiz-top">
                     <button type="button" class="back-link back-link--solid" data-action="exit-quiz">← Keluar</button>
                     <span id="quiz-title" class="quiz-title">Kuis</span>
                     <div class="quiz-top-right">
+                        <span id="quiz-furigana-note" class="quiz-furigana-note hidden">ふりがな OFF</span>
                         <span id="quiz-mode-tag" class="quiz-mode-tag">BAB 01</span>
                         <button type="button" class="icon-btn icon-btn--small sound-btn" data-action="toggle-sound" aria-pressed="true" title="Matikan suara">
                             <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -264,7 +341,7 @@
             </div>
         </section>
 
-        <!-- 6. HASIL KUIS -->
+        <!-- 7. HASIL KUIS -->
         <section id="result-screen" class="screen">
             <div class="result-wrap">
                 <div class="result-card">
@@ -280,6 +357,7 @@
                     </div>
                     <div id="result-stats" class="result-stats"></div>
                     <p id="result-best" class="result-best"></p>
+                    <p id="daily-reward" class="daily-reward hidden"></p>
                     <div class="result-actions">
                         <button type="button" class="btn btn-primary" data-action="retry-quiz">Ulangi kuis <span class="btn-arrow">↻</span></button>
                         <button type="button" class="btn btn-ghost" data-action="quiz-menu">Pilih kuis lain</button>
@@ -293,6 +371,7 @@
     <footer class="site-foot">
         <span class="foot-stamp">N5</span>
         <p>Ringkasan belajar mandiri berbasis Minna no Nihongo I edisi 2. Bukan salinan buku.</p>
+        <p class="foot-credit">Created by <b>Dava Revanza Joan Putra</b></p>
         <button type="button" class="link-btn" data-action="open-reset">Reset progres belajar</button>
     </footer>
 </div>
@@ -313,11 +392,18 @@
 <div id="toast-root" class="toast-root" aria-live="polite"></div>
 
 <!-- Urutan pemuatan penting: data dulu, terakhir logika aplikasi -->
-<script src="databases.js"></script>
-<script src="data/bab-06-10.js"></script>
-<script src="data/bab-11-15.js"></script>
-<script src="data/bab-16-20.js"></script>
-<script src="data/bab-21-25.js"></script>
-<script src="app.js"></script>
+<script defer src="data/core.js"></script>
+<script defer src="data/materi/kana.js"></script>
+<script defer src="data/materi/bab-01-05.js"></script>
+<script defer src="data/materi/bab-06-10.js"></script>
+<script defer src="data/materi/bab-11-15.js"></script>
+<script defer src="data/materi/bab-16-20.js"></script>
+<script defer src="data/materi/bab-21-25.js"></script>
+<script defer src="data/soal/bab-01-05.js"></script>
+<script defer src="data/soal/bab-06-10.js"></script>
+<script defer src="data/soal/bab-11-15.js"></script>
+<script defer src="data/soal/bab-16-20.js"></script>
+<script defer src="data/soal/bab-21-25.js"></script>
+<script defer src="app.js"></script>
 </body>
 </html>
