@@ -263,9 +263,8 @@ function getDailyRecord() {
 }
 
 function getDailyXp() {
-    const record = getDailyRecord();
-    if (!record || typeof record.xpEarned !== "number" || !Number.isFinite(record.xpEarned)) return 0;
-    return Math.max(0, record.xpEarned);
+    const total = Number(storageRead(`${STORAGE_KEYS.daily}-total`, 0));
+    return Number.isFinite(total) && total > 0 ? total : 0;
 }
 
 function updateDailyRecord(scoreValue, total, perfect) {
@@ -305,6 +304,7 @@ function updateDailyRecord(scoreValue, total, perfect) {
         record.xpEarned = earned;
     }
 
+    if (earned) storageWrite(`${STORAGE_KEYS.daily}-total`, getDailyXp() + earned);
     storageWrite(STORAGE_KEYS.daily, record);
     return { record, earned };
 }
@@ -513,6 +513,7 @@ function getLearnerStats() {
 }
 
 function resetProgressData() {
+    storageRemove(`${STORAGE_KEYS.daily}-total`);
     storageRemove(STORAGE_KEYS.read);
     storageRemove(STORAGE_KEYS.best);
     storageRemove(STORAGE_KEYS.last);
