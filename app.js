@@ -410,7 +410,10 @@ function markMateriRead(key) {
 
 function getBestScores() {
     const data = storageRead(STORAGE_KEYS.best, {});
-    return data && typeof data === "object" && !Array.isArray(data) ? data : {};
+    if (!data || typeof data !== "object" || Array.isArray(data)) return {};
+    return Object.fromEntries(Object.entries(data).filter(([, item]) =>
+        item && Number.isInteger(item.score) && Number.isInteger(item.total)
+    ));
 }
 
 function getBestScore(key) {
@@ -537,8 +540,7 @@ function isQuizActive() {
 }
 
 function showScreen(id) {
-    if (!SCREEN_IDS.includes(id)) return;
-
+    if (id !== "main-menu-screen" && !history.state?.inApp) history.pushState({ inApp: true }, "");
     SCREEN_IDS.forEach(screenId => {
         const screen = byId(screenId);
         if (screen) screen.classList.toggle("is-active", screenId === id);
@@ -2095,9 +2097,14 @@ function buildOptionSet(correct, pool, random = Math.random) {
 }
 
 function createKanjiQuestion(entry, kind, allEntries, random = Math.random) {
-    const readings = allEntries.map(item => item.reading);
-    const meanings = allEntries.map(item => item.meaning);
-    const words = allEntries.map(item => item.word);
+   const others = allEntries.filter(item =>
+    item.word !== entry.word &&
+    item.reading !== entry.reading &&
+    item.meaning.toLowerCase() !== entry.meaning.toLowerCase()
+);
+const readings = others.map(item => item.reading);
+const meanings = others.map(item => item.meaning);
+const words = others.map(item => item.word);
     let correct = entry.reading;
     let pool = readings;
     let q = `Kanji 「${entry.word}」 dibaca apa?`;
@@ -2943,5 +2950,16 @@ if (document.readyState === "loading") {
     init();
 }
 
+window.addEventListener("popstate", () => {
+    if (isQuizActive()) {
+        history.pushState({ inApp: true }, "");
+        requestExitQuiz();
+        return;
+    }
+    goHome();
+});
 
+window.addEventListener("beforeunload", event => {
+    if (isQuizActive()) event.preventDefault();
+});
 

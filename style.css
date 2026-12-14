@@ -3958,3 +3958,8 @@ kbd {
         display: none;
     }
 }
+
+@media (max-width: 480px) {
+    .brand-text { display: none; }
+    .topbar-actions { gap: 6px; }
+}
