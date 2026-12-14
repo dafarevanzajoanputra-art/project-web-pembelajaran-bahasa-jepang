@@ -541,6 +541,7 @@ function isQuizActive() {
 }
 
 function showScreen(id) {
+    if (!SCREEN_IDS.includes(id)) return;
     if (id !== "main-menu-screen" && !history.state?.inApp) history.pushState({ inApp: true }, "");
     SCREEN_IDS.forEach(screenId => {
         const screen = byId(screenId);

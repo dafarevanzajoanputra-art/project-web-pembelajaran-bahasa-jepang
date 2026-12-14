@@ -11,7 +11,7 @@ questionsDatabase[26] = [
     {"q":"財布を（　）います。","options":["A. 探して","B. 探します","C. 探した","D. 探す"],"correct":0,"exp":"〜ています menyatakan tindakan yang sedang berlangsung."},
     {"q":"「気分が悪いんです」paling tepat berarti…","options":["A. Saya sedang tidak enak badan","B. Saya sangat senang","C. Saya ingin pulang","D. Saya sudah sembuh"],"correct":0,"exp":"気分が悪い = badan terasa tidak enak; んです menjelaskan keadaan."},
     {"q":"「直接連絡します」artinya…","options":["A. Saya akan menghubungi langsung","B. Saya akan datang langsung","C. Saya akan menunggu di sini","D. Saya akan pergi duluan"],"correct":0,"exp":"直接 = langsung; 連絡します = menghubungi."},
-    {"q":"（　）でも聞いてください。","options":["A. いつ","B. どこ","C. だれ","D. ここ"],"correct":0,"exp":"いつでも = kapan saja."},
+    {"q":"（　）でも聞いてください。(Kapan Saja)","options":["A. いつ","B. どこ","C. だれ","D. 何"],"correct":0,"exp":"いつでも = kapan saja."},
     {"q":"私は学生（　）んです。","options":["A. な","B. の","C. だ","D. に"],"correct":0,"exp":"Kata benda sebelum んです memerlukan な: 学生なんです."}
 ];
 
