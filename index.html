@@ -33,13 +33,17 @@
 <div class="app-shell">
     <header class="topbar">
         <button type="button" class="brand" data-action="home" aria-label="Kembali ke menu utama">
-            <span class="brand-stamp">N5</span>
+            <span class="brand-stamp" data-level-stamp>N5</span>
             <span class="brand-text">
                 <b>Nihongo</b>
                 <small>Notebook · 日本語</small>
             </span>
         </button>
         <div class="topbar-actions">
+            <button type="button" class="level-btn" data-action="toggle-level" aria-label="Level N5 aktif. Ganti ke N4" title="Ganti ke level N4">
+                <span class="level-btn-stamp" data-level-current>N5</span>
+                <span class="level-btn-text"><b>Level</b><small>klik ganti</small></span>
+            </button>
             <button type="button" class="icon-btn theme-btn" data-action="toggle-theme" aria-pressed="false" aria-label="Aktifkan mode gelap" title="Aktifkan mode gelap">
                 <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/>
@@ -72,10 +76,10 @@
         <section id="main-menu-screen" class="screen is-active">
             <div class="home-hero">
                 <div class="hero-copy">
-                    <span class="eyebrow"><span class="eyebrow-dot"></span> Minna no Nihongo I · Edisi 2</span>
-                    <h1 class="hero-title" tabindex="-1">Belajar N5,<br><em>satu bab sehari.</em></h1>
-                    <p class="hero-desc">Buku catatan dan arcade kuis untuk menaklukkan 25 bab N5. Baca ringkasannya, jawab soalnya, lalu kumpulkan cap.</p>
-                    <div class="hero-chips">
+                    <span class="eyebrow"><span class="eyebrow-dot"></span> <span id="hero-eyebrow-text">Minna no Nihongo I · Edisi 2</span></span>
+                    <h1 id="hero-title" class="hero-title" tabindex="-1">Belajar N5,<br><em>satu bab sehari.</em></h1>
+                    <p id="hero-desc" class="hero-desc">Buku catatan dan arcade kuis untuk menaklukkan 25 bab N5. Baca ringkasannya, jawab soalnya, lalu kumpulkan cap.</p>
+                    <div id="hero-chips" class="hero-chips">
                         <span class="chip">25 bab</span>
                         <span class="chip">520 soal</span>
                         <span class="chip">25 kuis kanji</span>
@@ -124,7 +128,7 @@
                     <span class="mode-copy">
                         <span class="mode-tag">BUKU MATERI</span>
                         <strong>Baca &amp; resapi</strong>
-                        <span class="mode-desc">Kana, kosakata, pola kalimat, dan percakapan dari 25 bab.</span>
+                        <span id="mode-learn-desc" class="mode-desc">Kana, kosakata, pola kalimat, dan percakapan dari 25 bab.</span>
                         <span id="mode-learn-meta" class="mode-meta"></span>
                     </span>
                     <span class="mode-arrow" aria-hidden="true">→</span>
@@ -135,7 +139,7 @@
                     <span class="mode-copy">
                         <span class="mode-tag">ARCADE KUIS</span>
                         <strong>Jawab &amp; bertarung</strong>
-                        <span class="mode-desc">10 soal per sesi, 3 nyawa, combo, dan cap skor terbaik.</span>
+                        <span id="mode-quiz-desc" class="mode-desc">10 soal per sesi, 3 nyawa, combo, dan cap skor terbaik.</span>
                         <span id="mode-quiz-meta" class="mode-meta"></span>
                     </span>
                     <span class="mode-arrow" aria-hidden="true">→</span>
@@ -369,8 +373,8 @@
     </main>
 
     <footer class="site-foot">
-        <span class="foot-stamp">N5</span>
-        <p>Ringkasan belajar mandiri berbasis Minna no Nihongo I edisi 2. Bukan salinan buku.</p>
+        <span class="foot-stamp" data-level-stamp>N5</span>
+        <p id="foot-desc">Ringkasan belajar mandiri berbasis Minna no Nihongo I edisi 2. Bukan salinan buku.</p>
         <p class="foot-credit">Created by <b>Dava Revanza Joan Putra</b></p>
         <button type="button" class="link-btn" data-action="open-reset">Reset progres belajar</button>
     </footer>
@@ -399,11 +403,21 @@
 <script defer src="data/materi/bab-11-15.js"></script>
 <script defer src="data/materi/bab-16-20.js"></script>
 <script defer src="data/materi/bab-21-25.js"></script>
+<script defer src="data/materi/bab-26-30.js"></script>
+<script defer src="data/materi/bab-31-35.js"></script>
+<script defer src="data/materi/bab-36-40.js"></script>
+<script defer src="data/materi/bab-41-45.js"></script>
+<script defer src="data/materi/bab-46-50.js"></script>
 <script defer src="data/soal/bab-01-05.js"></script>
 <script defer src="data/soal/bab-06-10.js"></script>
 <script defer src="data/soal/bab-11-15.js"></script>
 <script defer src="data/soal/bab-16-20.js"></script>
 <script defer src="data/soal/bab-21-25.js"></script>
+<script defer src="data/soal/bab-26-30.js"></script>
+<script defer src="data/soal/bab-31-35.js"></script>
+<script defer src="data/soal/bab-36-40.js"></script>
+<script defer src="data/soal/bab-41-45.js"></script>
+<script defer src="data/soal/bab-46-50.js"></script>
 <script defer src="app.js"></script>
 </body>
 </html>

@@ -5,7 +5,7 @@
 questionsDatabase[6] = [
     {"q":"週末、一緒に映画を (＿＿) か。 (Mengajak menonton film)","options":["A. 見ません","B. 見ます","C. 見ました","D. 見て"],"correct":0,"exp":"Ajakan sopan memakai V-ませんか."},
     {"q":"A: 一緒に昼ご飯を食べませんか。 B: ええ、(＿＿)。 (Menerima ajakan)","options":["A. 食べました","B. 食べましょう","C. 食べません","D. 食べたい"],"correct":1,"exp":"Menerima ajakan dengan V-ましょう."},
-    {"q":"少し休み (＿＿) か。 (Mengajak istirahat)","options":["A. ません","B. ました","C. ましょう","D. たい"],"correct":2,"exp":"V-ましょうか = bagaimana kalau kita ...?"},
+    {"q":"少し休み (＿＿) か。 (Mengajak istirahat)","options":["A. まて","B. ました","C. ましょう","D. たい"],"correct":2,"exp":"V-ましょうか = bagaimana kalau kita ...?"},
     {"q":"明日は予定が (＿＿)。 (Menyatakan ada rencana)","options":["A. います","B. です","C. なります","D. あります"],"correct":3,"exp":"予定があります = ada rencana."},
     {"q":"映画は何時 (＿＿) 始まりますか。 (Menanyakan waktu mulai)","options":["A. から","B. まで","C. に","D. で"],"correct":0,"exp":"から menandai titik awal."},
     {"q":"A: 今日はちょっと…。 B: 残念ですね。また (＿＿)。 (Menunda ke lain kali)","options":["A. 今日","B. 今度","C. 明日","D. 時間"],"correct":1,"exp":"また今度 = lain kali."},

@@ -131,6 +131,131 @@ const chapterInfo = {
         "title": "Syarat & Konsesi",
         "jp": "日本の生活に慣れました",
         "topic": "たら, ても"
+    },
+    "26": {
+        "title": "Cara Membuang Sampah",
+        "jp": "ごみはどこに出したらいいですか",
+        "topic": "〜んです, 〜たらいいですか"
+    },
+    "27": {
+        "title": "Kemampuan & Potensi",
+        "jp": "何でも作れるんですね",
+        "topic": "可能形, しか〜ない"
+    },
+    "28": {
+        "title": "Kebiasaan & Alasan",
+        "jp": "出張も多いし、忙しいし",
+        "topic": "ながら, 〜し, それで"
+    },
+    "29": {
+        "title": "Kelalaian & Perubahan",
+        "jp": "忘れ物をしてしまいました",
+        "topic": "てしまいました, 自動詞/他動詞"
+    },
+    "30": {
+        "title": "Persiapan & Keadaan",
+        "jp": "予定表を貼っておきます",
+        "topic": "てあります, ておきます"
+    },
+    "31": {
+        "title": "Rencana & Niat",
+        "jp": "どうしようかな",
+        "topic": "意向形, つもり, 予定"
+    },
+    "32": {
+        "title": "Saran & Dugaan",
+        "jp": "無理をしないほうがいいですよ",
+        "topic": "ほうがいい, でしょう, かもしれません"
+    },
+    "33": {
+        "title": "Pesan & Perintah",
+        "jp": "伝えておきます",
+        "topic": "命令形, 禁止形, ように言う"
+    },
+    "34": {
+        "title": "Urutan & Cara",
+        "jp": "できるとおりにしてください",
+        "topic": "とおりに, あとで, ないで"
+    },
+    "35": {
+        "title": "Pengandaian & Pilihan",
+        "jp": "春休みは何をしますか",
+        "topic": "ば形, なら, ば〜ほど"
+    },
+    "36": {
+        "title": "Tujuan & Kebiasaan Baru",
+        "jp": "健康のためには",
+        "topic": "ように, ようにしています"
+    },
+    "37": {
+        "title": "Kalimat Pasif",
+        "jp": "先生に褒められました",
+        "topic": "受身形, に, によって"
+    },
+    "38": {
+        "title": "Nominalisasi & Penekanan",
+        "jp": "好きなものを食べるのがいいです",
+        "topic": "のは, のが, のを"
+    },
+    "39": {
+        "title": "Alasan & Sebab",
+        "jp": "遅くなって、すみません",
+        "topic": "て/で, ので, なくて"
+    },
+    "40": {
+        "title": "Dugaan & Mencoba",
+        "jp": "連絡してくれて、ありがとう",
+        "topic": "かどうか, てみます, そうです"
+    },
+    "41": {
+        "title": "Pemberian Hormat",
+        "jp": "お土産を買ってきましょうか",
+        "topic": "いただきます, くださいます, やります"
+    },
+    "42": {
+        "title": "Tujuan & Biaya",
+        "jp": "何のために日本語を勉強していますか",
+        "topic": "ために, のに, に行きます"
+    },
+    "43": {
+        "title": "Kesan & Perubahan",
+        "jp": "雨が降りそうです",
+        "topic": "そうです, てきます"
+    },
+    "44": {
+        "title": "Terlalu & Mudah/Sulit",
+        "jp": "この靴は履きやすいです",
+        "topic": "すぎます, やすい/にくい"
+    },
+    "45": {
+        "title": "Pengandaian & Harapan",
+        "jp": "丈夫なのに、安いです",
+        "topic": "ばあい, のに, はずでした"
+    },
+    "46": {
+        "title": "Tahap & Kewajiban",
+        "jp": "出かけようとしているところです",
+        "topic": "ところです, ばかり, はずです"
+    },
+    "47": {
+        "title": "Kabar & Kesan",
+        "jp": "噂を聞きました",
+        "topic": "そうです, ようです, がします"
+    },
+    "48": {
+        "title": "Kausatif",
+        "jp": "部長に報告させます",
+        "topic": "使役形, させていただけませんか"
+    },
+    "49": {
+        "title": "Bahasa Hormat (Sonkeigo)",
+        "jp": "お客様がいらっしゃいました",
+        "topic": "尊敬語, お〜ください"
+    },
+    "50": {
+        "title": "Bahasa Hormat (Kenjougo)",
+        "jp": "お世話になりました",
+        "topic": "謙譲語, お〜します"
     }
 };
 

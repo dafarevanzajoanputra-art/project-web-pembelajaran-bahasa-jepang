@@ -205,7 +205,67 @@ svg {
 
 .topbar-actions {
     display: flex;
+    align-items: center;
     gap: 8px;
+}
+
+.level-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 13px 0 6px;
+    border: 1.5px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--paper-2);
+    cursor: pointer;
+    transition: transform 0.18s var(--ease-out), box-shadow 0.18s, background 0.18s;
+}
+
+.level-btn:hover {
+    background: #fffaf0;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 0 rgba(35, 32, 25, 0.12);
+}
+
+.level-btn:active {
+    transform: translateY(1px);
+    box-shadow: none;
+}
+
+.level-btn-stamp {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--red);
+    color: var(--paper-2);
+    font-family: var(--font-display);
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+}
+
+.level-btn-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    line-height: 1.05;
+    text-align: left;
+}
+
+.level-btn-text b {
+    font-size: 0.66rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.level-btn-text small {
+    color: var(--ink-3);
+    font-size: 0.55rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
 }
 
 .icon-btn {
@@ -3396,6 +3456,17 @@ kbd {
         display: none;
     }
 
+    .level-btn {
+        width: 42px;
+        padding: 0;
+        justify-content: center;
+        border-radius: 50%;
+    }
+
+    .level-btn-text {
+        display: none;
+    }
+
     .hero-desc {
         font-size: 0.92rem;
     }
@@ -3629,11 +3700,13 @@ kbd {
 }
 
 :root[data-theme="dark"] .icon-btn:hover,
+:root[data-theme="dark"] .level-btn:hover,
 :root[data-theme="dark"] .back-link--solid:hover {
     background: var(--paper-3);
 }
 
-:root[data-theme="dark"] .brand-stamp {
+:root[data-theme="dark"] .brand-stamp,
+:root[data-theme="dark"] .level-btn-stamp {
     color: #fff8ec;
 }
 

@@ -20,26 +20,89 @@ const DAILY_REWARD_PASS = 500;
 const DAILY_REWARD_PERFECT = 800;
 const DAILY_THEMES = [
     { id: "mixed", label: "Campuran", jp: "混合", desc: "Pola kalimat, kanji, dan kana bercampur." },
-    { id: "grammar", label: "Pola Kalimat", jp: "文法", desc: "Partikel dan pola kalimat dari 25 bab." },
+    { id: "grammar", label: "Pola Kalimat", jp: "文法", desc: "Partikel dan pola kalimat dari tiap bab." },
     { id: "kanji", label: "Kanji", jp: "漢字", desc: "Bacaan dan arti kanji dari kosakata tiap bab." },
     { id: "kana", label: "Kana", jp: "かな", desc: "Hiragana dan katakana dari tabel dasar." },
     { id: "vocab", label: "Kosakata", jp: "語彙", desc: "Arti dan bacaan kosakata kanji." }
 ];
 const DAILY_VOCAB_KINDS = ["kanji-meaning", "reading-meaning", "meaning-kanji"];
-const CHAPTER_RANGES = [[1, 5], [6, 10], [11, 15], [16, 20], [21, 25]];
 const SCREEN_IDS = [
     "main-menu-screen", "materi-menu-screen", "materi-content-screen",
     "quiz-menu-screen", "kanji-menu-screen", "quiz-screen", "result-screen"
 ];
+const LEVEL_CONFIG = {
+    n5: {
+        id: "n5",
+        label: "N5",
+        jp: "初級Ⅰ",
+        book: "Minna no Nihongo I",
+        edition: "Edisi 2",
+        start: 1,
+        end: 25,
+        totalChapters: 25,
+        totalScore: 520,
+        hasKana: true,
+        ranges: [[1, 5], [6, 10], [11, 15], [16, 20], [21, 25]],
+        keys: {
+            read: "n5-read-materi",
+            best: "n5-best-scores",
+            last: "n5-last-materi",
+            daily: "n5-daily-challenge-v2"
+        }
+    },
+    n4: {
+        id: "n4",
+        label: "N4",
+        jp: "初級Ⅱ",
+        book: "Minna no Nihongo II",
+        edition: "Edisi 2",
+        start: 26,
+        end: 50,
+        totalChapters: 25,
+        totalScore: 500,
+        hasKana: false,
+        ranges: [[26, 30], [31, 35], [36, 40], [41, 45], [46, 50]],
+        keys: {
+            read: "n4-read-materi",
+            best: "n4-best-scores",
+            last: "n4-last-materi",
+            daily: "n4-daily-challenge-v2"
+        }
+    }
+};
+const LEVEL_IDS = Object.keys(LEVEL_CONFIG);
+const SETTINGS_KEY = "n5-settings";
+const ACTIVE_LEVEL_KEY = "nihongo-active-level";
+let activeLevel = "n5";
 const STORAGE_KEYS = {
-    read: "n5-read-materi",
-    best: "n5-best-scores",
-    last: "n5-last-materi",
-    settings: "n5-settings",
-    daily: "n5-daily-challenge-v2"
+    get read() { return LEVEL_CONFIG[activeLevel].keys.read; },
+    get best() { return LEVEL_CONFIG[activeLevel].keys.best; },
+    get last() { return LEVEL_CONFIG[activeLevel].keys.last; },
+    get daily() { return LEVEL_CONFIG[activeLevel].keys.daily; },
+    settings: SETTINGS_KEY
+};
+const LEVEL_UI = {
+    n5: {
+        eyebrow: "Minna no Nihongo I · Edisi 2",
+        title: "Belajar N5,<br><em>satu bab sehari.</em>",
+        description: "Buku catatan dan arcade kuis untuk menaklukkan 25 bab N5. Baca ringkasannya, jawab soalnya, lalu kumpulkan cap.",
+        chips: ["25 bab", "520 soal", "25 kuis kanji", "92 kana"],
+        learnDesc: "Kana, kosakata, pola kalimat, dan percakapan dari 25 bab.",
+        quizDesc: "10 soal per sesi, 3 nyawa, combo, dan cap skor terbaik.",
+        foot: "Ringkasan belajar mandiri berbasis Minna no Nihongo I edisi 2. Bukan salinan buku."
+    },
+    n4: {
+        eyebrow: "Minna no Nihongo II · Edisi 2",
+        title: "Lanjut ke N4,<br><em>satu bab sehari.</em>",
+        description: "Buku catatan dan arcade kuis untuk menaklukkan 25 bab N4, dari Bab 26 sampai 50. Progres N4 dimulai dari nol.",
+        chips: ["25 bab", "500 soal", "25 kuis kanji", "Bab 26–50"],
+        learnDesc: "Kosakata, pola kalimat, dan percakapan dari 25 bab N4.",
+        quizDesc: "10 soal per sesi, 3 nyawa, combo, dan cap skor terbaik.",
+        foot: "Ringkasan belajar mandiri berbasis Minna no Nihongo II edisi 2. Bukan salinan buku."
+    }
 };
 const SCREEN_TITLES = {
-    "main-menu-screen": "Nihongo Notebook — Belajar N5",
+    "main-menu-screen": "Nihongo Notebook — Belajar Bahasa Jepang",
     "materi-menu-screen": "Daftar Materi — Nihongo Notebook",
     "materi-content-screen": "Materi — Nihongo Notebook",
     "quiz-menu-screen": "Pilih Kuis — Nihongo Notebook",
@@ -47,16 +110,6 @@ const SCREEN_TITLES = {
     "quiz-screen": "Kuis — Nihongo Notebook",
     "result-screen": "Hasil Kuis — Nihongo Notebook"
 };
-const RANGE_FILTERS = [
-    { id: "all", label: "Semua" },
-    { id: "kana", label: "Kana" },
-    { id: "1-5", label: "Bab 1–5", start: 1, end: 5 },
-    { id: "6-10", label: "Bab 6–10", start: 6, end: 10 },
-    { id: "11-15", label: "Bab 11–15", start: 11, end: 15 },
-    { id: "16-20", label: "Bab 16–20", start: 16, end: 20 },
-    { id: "21-25", label: "Bab 21–25", start: 21, end: 25 }
-];
-const KANJI_RANGE_FILTERS = RANGE_FILTERS.filter(range => range.id !== "kana");
 const LEVELS = [
     { xp: 0, jp: "初心者", title: "Pemula" },
     { xp: 150, jp: "見習い", title: "Magang" },
@@ -66,10 +119,38 @@ const LEVELS = [
     { xp: 1800, jp: "師範", title: "Master" },
     { xp: 2500, jp: "伝説", title: "Legenda" }
 ];
-const MATERI_SEQUENCE = ["kana", ...Array.from({ length: 25 }, (_, i) => i + 1)];
 const MATERI_LAYOUTS = ["kosakata", "bunpou", "gabungan"];
 const MATERI_LAYOUT_LABELS = { kosakata: "Kosakata", bunpou: "Bunpou", gabungan: "Gabungan" };
 const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+
+function getLevelConfig(level = activeLevel) {
+    return LEVEL_CONFIG[level] || LEVEL_CONFIG.n5;
+}
+
+function getRangeFilters(level = activeLevel) {
+    const config = getLevelConfig(level);
+    const filters = [{ id: "all", label: "Semua" }];
+    if (config.hasKana) filters.push({ id: "kana", label: "Kana" });
+    config.ranges.forEach(([start, end]) => {
+        filters.push({ id: `${start}-${end}`, label: `Bab ${start}–${end}`, start, end });
+    });
+    return filters;
+}
+
+function getChapterRanges(level = activeLevel) {
+    return getLevelConfig(level).ranges;
+}
+
+function getMateriSequence(level = activeLevel) {
+    const config = getLevelConfig(level);
+    const sequence = config.hasKana ? ["kana"] : [];
+    for (let number = config.start; number <= config.end; number++) sequence.push(number);
+    return sequence;
+}
+
+function getDailyThemes(level = activeLevel) {
+    return DAILY_THEMES.filter(theme => getLevelConfig(level).hasKana || theme.id !== "kana");
+}
 
 let currentQuestions = [];
 let currentQuestionIndex = 0;
@@ -156,8 +237,22 @@ function formatDailyDate(date = new Date()) {
 }
 
 function getDailyTheme(date = new Date()) {
+    const themes = getDailyThemes();
     const dayNumber = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
-    return DAILY_THEMES[((dayNumber % DAILY_THEMES.length) + DAILY_THEMES.length) % DAILY_THEMES.length];
+    return themes[((dayNumber % themes.length) + themes.length) % themes.length];
+}
+
+function loadActiveLevel() {
+    const stored = storageRead(ACTIVE_LEVEL_KEY, "n5");
+    activeLevel = LEVEL_IDS.includes(stored) ? stored : "n5";
+}
+
+function saveActiveLevel() {
+    storageWrite(ACTIVE_LEVEL_KEY, activeLevel);
+}
+
+function getNextLevelId() {
+    return activeLevel === "n5" ? "n4" : "n5";
 }
 
 function getDailyRecord() {
@@ -229,8 +324,9 @@ function stripHtmlText(value) {
 function getKanjiByChapter() {
     if (kanjiByChapterCache) return kanjiByChapterCache;
 
+    const config = getLevelConfig();
     const result = {};
-    for (let number = 1; number <= 25; number++) {
+    for (let number = config.start; number <= config.end; number++) {
         const html = typeof materiDatabase[number] === "string" ? materiDatabase[number] : "";
         const start = html.search(/<h4[^>]*>[^<]*(?:Kosakata|Goi)/i);
         if (start === -1) {
@@ -296,9 +392,10 @@ function isMateriRead(key) {
 }
 
 function isValidMateriKey(key) {
-    if (key === "kana") return true;
+    const config = getLevelConfig();
+    if (key === "kana") return config.hasKana;
     const number = Number(key);
-    return Number.isInteger(number) && number >= 1 && number <= 25;
+    return Number.isInteger(number) && number >= config.start && number <= config.end;
 }
 
 function markMateriRead(key) {
@@ -352,11 +449,12 @@ function countReadChapters(readKeys) {
 }
 
 function getLearnerStats() {
+    const config = getLevelConfig();
     const readKeys = getReadKeys();
     const readCount = readKeys.size;
     const chaptersRead = countReadChapters(readKeys);
     const kanaRead = readKeys.has("kana");
-    const totalChapters = 25;
+    const totalChapters = config.totalChapters;
     const readPercent = Math.round((chaptersRead / totalChapters) * 100);
     const scores = getBestScores();
     let bestCorrect = 0;
@@ -398,7 +496,7 @@ function getLearnerStats() {
         totalChapters: totalChapters,
         readPercent: readPercent,
         bestCorrect: bestCorrect,
-        totalScore: 520,
+        totalScore: config.totalScore,
         kanjiBestCorrect: kanjiBestCorrect,
         kanjiChaptersScored: kanjiChaptersScored,
         dailyXp: dailyXp,
@@ -448,7 +546,9 @@ function showScreen(id) {
 
     document.body.dataset.screen = id;
     if (id !== "quiz-screen") delete document.body.dataset.quizMode;
-    document.title = SCREEN_TITLES[id] || document.title;
+    document.title = id === "main-menu-screen"
+        ? `Nihongo Notebook — Belajar ${getLevelConfig().label}`
+        : (SCREEN_TITLES[id] || document.title);
     window.scrollTo(0, 0);
 
     if (id !== "quiz-screen" && id !== "result-screen") {
@@ -618,6 +718,90 @@ function toggleFurigana() {
     saveSettings(settings);
     syncFuriganaButtons();
     showToast(settings.furigana ? "Furigana ditampilkan." : "Furigana disembunyikan.", "info");
+}
+
+/* ---------- Level N5 / N4 ---------- */
+
+function syncLevelButtons() {
+    const config = getLevelConfig();
+    const next = LEVEL_CONFIG[getNextLevelId()];
+
+    document.querySelectorAll("[data-level-stamp]").forEach(element => {
+        element.textContent = config.label;
+    });
+
+    document.querySelectorAll('[data-action="toggle-level"]').forEach(button => {
+        const current = button.querySelector("[data-level-current]");
+        if (current) current.textContent = config.label;
+        button.setAttribute("aria-label", `Level ${config.label} aktif. Ganti ke ${next.label}`);
+        button.setAttribute("title", `Ganti ke level ${next.label}`);
+        button.setAttribute("aria-pressed", String(activeLevel === "n4"));
+    });
+}
+
+function renderLevelUI() {
+    const config = getLevelConfig();
+    const copy = LEVEL_UI[activeLevel];
+    document.documentElement.dataset.level = activeLevel;
+
+    const eyebrow = byId("hero-eyebrow-text");
+    if (eyebrow) eyebrow.textContent = copy.eyebrow;
+    const title = byId("hero-title");
+    if (title) title.innerHTML = copy.title;
+    const description = byId("hero-desc");
+    if (description) description.textContent = copy.description;
+    const chips = byId("hero-chips");
+    if (chips) chips.innerHTML = copy.chips.map(chip => `<span class="chip">${chip}</span>`).join("");
+    const learnDesc = byId("mode-learn-desc");
+    if (learnDesc) learnDesc.textContent = copy.learnDesc;
+    const quizDesc = byId("mode-quiz-desc");
+    if (quizDesc) quizDesc.textContent = copy.quizDesc;
+    const foot = byId("foot-desc");
+    if (foot) foot.textContent = copy.foot;
+    const brand = document.querySelector(".brand");
+    if (brand) brand.setAttribute("aria-label", `Kembali ke menu utama ${config.label}`);
+
+    syncLevelButtons();
+}
+
+function clearLevelSession() {
+    ui.materiRange = "all";
+    ui.quizRange = "all";
+    ui.kanjiRange = "all";
+    ui.materiQuery = "";
+    ui.quizQuery = "";
+    ui.kanjiQuery = "";
+
+    ["materi", "quiz", "kanji"].forEach(type => {
+        const input = byId(`${type}-search`);
+        if (input) input.value = "";
+        input?.parentElement?.querySelector(".search-clear")?.classList.add("hidden");
+    });
+
+    currentMateriKey = null;
+    currentQuestions = [];
+    lastQuiz = null;
+    kanjiByChapterCache = null;
+    kanjiPoolCache = null;
+}
+
+function setActiveLevel(level, { announce = true } = {}) {
+    if (!LEVEL_IDS.includes(level) || level === activeLevel) return;
+
+    activeLevel = level;
+    saveActiveLevel();
+    clearLevelSession();
+    renderMain();
+    showScreen("main-menu-screen");
+
+    if (announce) {
+        showToast(`Level ${getLevelConfig().label} aktif. Progres level ini terpisah.`, "info");
+    }
+}
+
+function toggleLevel() {
+    playSfx("click");
+    setActiveLevel(getNextLevelId());
 }
 
 /* ============================================================
@@ -827,9 +1011,11 @@ function renderContinueCard() {
     const container = byId("continue-box");
     if (!container) return;
 
+    const config = getLevelConfig();
+    const fallbackKey = config.hasKana ? "kana" : config.start;
     const last = storageRead(STORAGE_KEYS.last, null);
     const valid = last !== null && isValidMateriKey(last);
-    const key = valid ? (last === "kana" ? "kana" : Number(last)) : "kana";
+    const key = valid ? (last === "kana" ? "kana" : Number(last)) : fallbackKey;
     const info = key === "kana" ? kanaInfo : chapterInfo[key];
     const kicker = valid ? "Lanjutkan belajar" : "Mulai dari sini";
     const title = key === "kana"
@@ -837,7 +1023,9 @@ function renderContinueCard() {
         : `Bab ${key} · ${info ? info.title : "Materi"}`;
     const note = valid
         ? "Terakhir kamu buka. Lanjutkan dari halaman ini."
-        : "Belum ada riwayat. Mulai dari tabel kana.";
+        : config.hasKana
+            ? "Belum ada riwayat. Mulai dari tabel kana."
+            : `Belum ada riwayat. Mulai dari Bab ${config.start}.`;
 
     container.innerHTML = `
         <button type="button" class="continue-btn" data-action="open-materi" data-key="${key}">
@@ -919,6 +1107,7 @@ function renderDailyChallenge(containerId) {
 }
 
 function renderMain() {
+    renderLevelUI();
     const stats = getLearnerStats();
     renderDailyKana();
     renderMainProgress(stats);
@@ -936,18 +1125,20 @@ function renderMain() {
    ============================================================ */
 
 function getRangeById(id) {
-    return RANGE_FILTERS.find(range => range.id === id) || RANGE_FILTERS[0];
+    const filters = getRangeFilters();
+    return filters.find(range => range.id === id) || filters[0];
 }
 
 function activeRanges(rangeId) {
+    const chapterRanges = getChapterRanges();
     if (rangeId === "kana") return [];
-    if (rangeId === "all") return CHAPTER_RANGES;
+    if (rangeId === "all") return chapterRanges;
     const range = getRangeById(rangeId);
-    return range.start ? [[range.start, range.end]] : CHAPTER_RANGES;
+    return range.start ? [[range.start, range.end]] : chapterRanges;
 }
 
 function includesKana(rangeId) {
-    return rangeId === "all" || rangeId === "kana";
+    return getLevelConfig().hasKana && (rangeId === "all" || rangeId === "kana");
 }
 
 function matchesQuery(query, fields) {
@@ -959,7 +1150,7 @@ function matchesQuery(query, fields) {
 function renderFilterTabs(containerId, type, activeId) {
     const container = byId(containerId);
     if (!container) return;
-    const filters = type === "kanji" ? KANJI_RANGE_FILTERS : RANGE_FILTERS;
+    const filters = getRangeFilters();
     container.innerHTML = filters.map(range => `
         <button type="button" role="tab" aria-selected="${range.id === activeId}" class="filter-tab${range.id === activeId ? " is-active" : ""}" data-action="set-${type}-range" data-range="${range.id}">${range.label}</button>
     `).join("");
@@ -1311,6 +1502,27 @@ function clearSearch(type) {
 
 const FURIGANA_PATTERN = /([～〜0-9０-９\u3040-\u30ff\u4e00-\u9faf々]+)\s*[（(]\s*([～〜]?[\u3040-\u30ffー・]+)(?:\s*[-–—]\s*[^)）]*)?[)）]/g;
 const KANJI_PATTERN = /[\u4e00-\u9faf々]/;
+
+/* Lengkapi kamus dari bacaan dalam kurung yang sudah ditulis di materi.
+   Dengan begitu kosakata N4 baru otomatis mendapat ruby di teks lain. */
+function harvestFuriganaReadings() {
+    if (typeof materiDatabase === "undefined" || typeof furiganaReadings === "undefined") return;
+
+    const pattern = /([\u3040-\u30ff\u4e00-\u9faf々ー・]+)\s*[（(]\s*([\u3040-\u30ffー・]+)/g;
+    Object.values(materiDatabase).forEach(html => {
+        if (typeof html !== "string") return;
+        const text = html.replace(/<[^>]+>/g, " ");
+        let match;
+        while ((match = pattern.exec(text)) !== null) {
+            const word = match[1].trim();
+            const reading = match[2].trim();
+            if (!KANJI_PATTERN.test(word) || !reading) continue;
+            if (!(word in furiganaReadings)) furiganaReadings[word] = reading;
+        }
+    });
+}
+
+harvestFuriganaReadings();
 
 const FURIGANA_INDEX = (() => {
     const index = new Map();
@@ -1727,9 +1939,10 @@ function showMateri(key) {
 }
 
 function updateMateriNav() {
-    const index = MATERI_SEQUENCE.indexOf(currentMateriKey);
-    const prevKey = index > 0 ? MATERI_SEQUENCE[index - 1] : null;
-    const nextKey = index >= 0 && index < MATERI_SEQUENCE.length - 1 ? MATERI_SEQUENCE[index + 1] : null;
+    const sequence = getMateriSequence();
+    const index = sequence.indexOf(currentMateriKey);
+    const prevKey = index > 0 ? sequence[index - 1] : null;
+    const nextKey = index >= 0 && index < sequence.length - 1 ? sequence[index + 1] : null;
     const prevBtn = byId("prev-materi-btn");
     const nextBtn = byId("next-materi-btn");
     const prevLabel = byId("prev-materi-label");
@@ -1778,13 +1991,15 @@ function updateReaderCta() {
 }
 
 function prevMateri() {
-    const index = MATERI_SEQUENCE.indexOf(currentMateriKey);
-    if (index > 0) showMateri(MATERI_SEQUENCE[index - 1]);
+    const sequence = getMateriSequence();
+    const index = sequence.indexOf(currentMateriKey);
+    if (index > 0) showMateri(sequence[index - 1]);
 }
 
 function nextMateri() {
-    const index = MATERI_SEQUENCE.indexOf(currentMateriKey);
-    if (index >= 0 && index < MATERI_SEQUENCE.length - 1) showMateri(MATERI_SEQUENCE[index + 1]);
+    const sequence = getMateriSequence();
+    const index = sequence.indexOf(currentMateriKey);
+    if (index >= 0 && index < sequence.length - 1) showMateri(sequence[index + 1]);
 }
 
 function updateReadingProgress() {
@@ -1947,7 +2162,8 @@ function getKanaPool() {
 
 function buildGrammarDailyPool(random) {
     const pool = [];
-    for (let number = 1; number <= 25; number++) {
+    const config = getLevelConfig();
+    for (let number = config.start; number <= config.end; number++) {
         const bank = questionsDatabase[number];
         if (!Array.isArray(bank)) continue;
         bank.forEach(item => {
@@ -1979,7 +2195,8 @@ function buildKanjiQuestionSet(count, random, kinds = KANJI_QUESTION_KINDS) {
 }
 
 function buildDailyQuestions(dateKey = getTodayKey(), theme = getDailyTheme()) {
-    const random = makeSeededRandom(hashString(`nihongo-daily-v2-${dateKey}-${theme.id}`));
+    const config = getLevelConfig();
+    const random = makeSeededRandom(hashString(`nihongo-daily-v2-${activeLevel}-${dateKey}-${theme.id}`));
     let questions = [];
 
     if (theme.id === "grammar") {
@@ -1991,15 +2208,20 @@ function buildDailyQuestions(dateKey = getTodayKey(), theme = getDailyTheme()) {
     } else if (theme.id === "kana") {
         questions = buildKanaQuestions(getKanaPool(), DAILY_QUESTION_COUNT, random);
     } else {
-        questions = [
-            ...buildGrammarDailyPool(random).slice(0, 10),
-            ...buildKanjiQuestionSet(8, random),
-            ...buildKanaQuestions(getKanaPool(), 7, random)
-        ];
+        questions = config.hasKana
+            ? [
+                ...buildGrammarDailyPool(random).slice(0, 10),
+                ...buildKanjiQuestionSet(8, random),
+                ...buildKanaQuestions(getKanaPool(), 7, random)
+            ]
+            : [
+                ...buildGrammarDailyPool(random).slice(0, 12),
+                ...buildKanjiQuestionSet(13, random)
+            ];
     }
 
     if (questions.length < DAILY_QUESTION_COUNT) {
-        const fillers = buildGrammarDailyPool(makeSeededRandom(hashString(`nihongo-daily-fill-${dateKey}`)))
+        const fillers = buildGrammarDailyPool(makeSeededRandom(hashString(`nihongo-daily-fill-${activeLevel}-${dateKey}`)))
             .filter(question => !questions.some(existing => existing.q === question.q));
         questions = [...questions, ...fillers.slice(0, DAILY_QUESTION_COUNT - questions.length)];
     }
@@ -2022,6 +2244,13 @@ function escapeHtml(value) {
         .replace(/"/g, "&quot;");
 }
 
+function shuffleOptions(question) {
+    const options = question.options.map(cleanOption);
+    const answer = options[question.correct];
+    const mixed = shuffleArray(options);
+    return { ...question, options: mixed, correct: mixed.indexOf(answer) };
+}
+
 function startQuiz(type, identifier) {
     if (typeof type === "number" && identifier === undefined) {
         identifier = type;
@@ -2038,8 +2267,7 @@ function startQuiz(type, identifier) {
     if (type === "grammar") {
         const chapterNumber = Number(identifier);
         const source = questionsDatabase[chapterNumber] || [];
-        preparedQuestions = source.map(item => ({ ...item, options: [...item.options] }));
-        modeTag = `BAB ${pad2(chapterNumber)}`;
+        preparedQuestions = source.map(shuffleOptions);        modeTag = `BAB ${pad2(chapterNumber)}`;
         quizLabel = `Bab ${chapterNumber} · ${chapterInfo[chapterNumber]?.title || "Kuis"}`;
     } else if (type === "kanji") {
         const chapterNumber = Number(identifier);
@@ -2048,8 +2276,7 @@ function startQuiz(type, identifier) {
         quizLabel = `Kuis Kanji Bab ${chapterNumber} · ${chapterInfo[chapterNumber]?.title || "Kanji"}`;
     } else if (type === "daily") {
         const dailyTheme = getDailyTheme();
-        preparedQuestions = buildDailyQuestions(getTodayKey(), dailyTheme);
-        modeTag = `HARIAN · ${dailyTheme.jp}`;
+        preparedQuestions = buildDailyQuestions(getTodayKey(), dailyTheme).map(shuffleOptions);        modeTag = `HARIAN · ${dailyTheme.jp}`;
         quizLabel = `Tantangan Harian · ${dailyTheme.label} · ${formatDailyDate()}`;
         startingLives = DAILY_LIVES;
     } else {
@@ -2476,10 +2703,11 @@ function reviewMateriFromResult() {
 
 function requestReset() {
     playSfx("click");
+    const levelLabel = getLevelConfig().label;
     openModal({
-        kicker: "RESET PROGRES",
-        title: "Hapus semua progres?",
-        message: "Materi yang sudah dibaca, skor terbaik (termasuk kanji), riwayat lanjutkan, dan bonus tantangan harian akan dihapus. Pengaturan suara, tema, furigana, dan mode tampilan materi tetap disimpan. Tindakan ini tidak bisa dibatalkan.",
+        kicker: `RESET PROGRES ${levelLabel}`,
+        title: `Hapus progres ${levelLabel}?`,
+        message: `Materi yang sudah dibaca, skor terbaik (termasuk kanji), riwayat lanjutkan, dan bonus tantangan harian level ${levelLabel} akan dihapus. Progres level lain tidak tersentuh. Pengaturan suara, tema, furigana, dan mode tampilan materi tetap disimpan. Tindakan ini tidak bisa dibatalkan.`,
         confirmText: "Hapus progres",
         danger: true,
         onConfirm: () => {
@@ -2502,7 +2730,7 @@ function requestReset() {
             lastQuiz = null;
             renderMain();
             showScreen("main-menu-screen");
-            showToast("Progres belajar sudah direset.", "success");
+            showToast(`Progres ${levelLabel} sudah direset.`, "success");
         }
     });
 }
@@ -2601,6 +2829,9 @@ document.addEventListener("click", event => {
         case "toggle-theme":
             toggleTheme();
             break;
+        case "toggle-level":
+            toggleLevel();
+            break;
         case "open-reset":
             requestReset();
             break;
@@ -2691,6 +2922,7 @@ function warmCaches() {
 }
 
 function init() {
+    loadActiveLevel();
     syncTheme();
     syncSoundButtons();
     syncFuriganaButtons();

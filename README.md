@@ -1,10 +1,10 @@
-# Nihongo Notebook — Belajar N5
+# Nihongo Notebook — Belajar N5 & N4
 
-Aplikasi web statis untuk belajar bahasa Jepang level N5 dengan suasana **buku catatan washi + arcade kuis**. Isinya: tabel Hiragana/Katakana, ringkasan tata bahasa Bab 1–25, 250 soal tata bahasa, 25 kuis kanji, tantangan harian 25 soal, furigana ruby untuk seluruh materi, tiga mode tampilan materi, mode gelap, sistem nyawa, combo, XP, dan cap belajar.
+Aplikasi web statis untuk belajar bahasa Jepang level N5 dan N4 dengan suasana **buku catatan washi + arcade kuis**. Isinya: tabel Hiragana/Katakana, ringkasan tata bahasa Bab 1–50, 500 soal tata bahasa (250 N5 + 250 N4), 50 kuis kanji, tantangan harian per level, furigana ruby untuk seluruh materi, tiga mode tampilan materi, mode gelap, sistem nyawa, combo, XP, dan cap belajar.
 
 Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, maupun proses build. Created by **Dava Revanza Joan Putra**.
 
-> Cakupan: Bab 1–25 mengikuti **Minna no Nihongo I edisi 2**. Buku Minna no Nihongo II dimulai dari Bab 26, sehingga belum termasuk. Seluruh materi ditulis ulang sebagai ringkasan belajar mandiri dan **bukan salinan buku**.
+> Cakupan: **N5 = Bab 1–25** dari *Minna no Nihongo I edisi 2*; **N4 = Bab 26–50** dari *Minna no Nihongo II edisi 2*. Tombol level di topbar mengganti seluruh isi aplikasi, dan progres kedua level disimpan terpisah. Seluruh materi ditulis ulang sebagai ringkasan belajar mandiri dan **bukan salinan buku**.
 
 ## Daftar Isi
 
@@ -31,8 +31,9 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, 
 ### Buku materi
 
 - Tabel Hiragana & Katakana lengkap (46 huruf masing-masing) beserta romaji.
-- Ringkasan **25 bab**: kosakata kunci, pola kalimat, percakapan contoh, dan catatan.
-- Menu materi dengan **pencarian** dan **filter rentang bab** (Semua, Kana, Bab 1–5, 6–10, 11–15, 16–20, 21–25).
+- Ringkasan **50 bab**: 25 bab N5 dan 25 bab N4, masing-masing berisi kosakata kunci, pola kalimat, percakapan contoh, dan catatan.
+- **Tombol level N5/N4 di topbar** untuk berpindah level. Satu klik mengganti menu, materi, kuis, progres, dan tantangan harian ke level lain.
+- Menu materi dengan **pencarian** dan **filter rentang bab** yang menyesuaikan level (N5: Kana, Bab 1–5 s.d. 21–25; N4: Bab 26–30 s.d. 46–50).
 - Setiap bab yang pernah dibuka otomatis mendapat cap merah **読**.
 - Pembaca materi menampilkan:
   - daftar isi otomatis dari subjudul;
@@ -42,23 +43,23 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, 
   - tombol **kembali ke daftar materi** yang jelas di bagian atas dan bawah halaman;
   - ajakan langsung untuk mengerjakan kuis bab tersebut.
 - Konten lama dinormalisasi saat dirender: judul ganda dan emoji heading dibersihkan, inline style dilepas, tabel dibungkus agar bisa digulir di layar kecil.
-- **Furigana ruby untuk seluruh materi**: pola `先生 (せんせい - Sensei)` diubah menjadi `<ruby>先生<rt>せんせい</rt></ruby>`, sedangkan teks Jepang tanpa kurung dianotasi lewat kamus bacaan bawaan. Seluruh kanji di Bab 1–25, termasuk percakapan contoh, mendapat ruby asli.
+- **Furigana ruby untuk seluruh materi**: pola `先生 (せんせい - Sensei)` diubah menjadi `<ruby>先生<rt>せんせい</rt></ruby>`, sedangkan teks Jepang tanpa kurung dianotasi lewat kamus bacaan bawaan. Seluruh kanji di Bab 1–50, termasuk percakapan contoh, mendapat ruby asli. Kamus juga otomatis diperkaya dari bacaan dalam kurung di materi, jadi kosakata N4 baru langsung ikut teranotasi.
 - **Tiga mode tampilan** di atas setiap bab: **Kosakata** (hanya daftar kosakata beserta arti), **Bunpou** (pola kalimat dan catatan), serta **Gabungan** (seluruh materi seperti sebelumnya). Pilihan terakhir tersimpan di `localStorage`.
 - Tombol **ふりがな** di topbar untuk menampilkan/menyembunyikan furigana; pilihan tersimpan di `localStorage`. Saat dimatikan, seluruh `rt` disembunyikan, termasuk di mode Kosakata.
 - Format `kata (bacaan - romaji)` dipertahankan di data, sehingga penambahan materi tidak perlu menulis HTML ruby manual. Bacaan baru cukup ditambahkan ke kamus `furiganaReadings` di `data/core.js`.
 
 ### Kuis kanji
 
-- **25 kuis kanji**, satu untuk setiap bab. Setiap kuis berisi 10 soal yang dibuat otomatis dari kosakata kanji pada materi bab tersebut.
+- **50 kuis kanji** (25 N5 + 25 N4), satu untuk setiap bab. Setiap kuis berisi 10 soal yang dibuat otomatis dari kosakata kanji pada materi bab tersebut.
 - Jenis soal: bacaan kanji, kanji dari bacaan, kanji dari arti, arti kanji, dan arti dari bacaan.
 - **Furigana dipaksa mati** selama kuis kanji agar bacaan benar-benar diuji. Label **ふりがな OFF** tampil di arena kuis.
 - Skor terbaik kanji disimpan per bab (`kanji-<bab>`) dan ikut dihitung ke XP.
 
 ### Tantangan harian
 
-- **25 soal** setiap hari dengan **5 nyawa**.
-- Tema berganti otomatis setiap hari: **Campuran**, **Pola Kalimat**, **Kanji**, **Kana**, dan **Kosakata**.
-- Soal dibuat dengan seed tanggal, jadi set hari ini tetap sama jika diulang, tetapi berbeda pada hari berikutnya.
+- **25 soal** setiap hari dengan **5 nyawa**, memakai materi dari level yang sedang aktif.
+- Tema berganti otomatis setiap hari. N5: **Campuran**, **Pola Kalimat**, **Kanji**, **Kana**, dan **Kosakata**. N4: **Campuran**, **Pola Kalimat**, **Kanji**, dan **Kosakata** (tanpa kana).
+- Soal dibuat dengan seed tanggal + level, jadi set hari ini tetap sama jika diulang, tetapi berbeda pada hari berikutnya dan terpisah antar level.
 - Ambang lulus **70%**. Hadiah **500 XP** saat lulus dan **800 XP** saat sempurna; hadiah hanya bisa diklaim sekali per hari.
 
 ### Tampilan & pengaturan
@@ -69,7 +70,7 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, 
 ### Arcade kuis
 
 - **Kuis kana**: 10 soal acak dari 46 huruf; 3 pengecoh diambil dari romaji lain pada aksara yang sama.
-- **Kuis tata bahasa**: 10 soal per bab, total **250 soal**, masing-masing dengan penjelasan.
+- **Kuis tata bahasa**: 10 soal per bab, total **500 soal** (250 N5 + 250 N4), masing-masing dengan penjelasan.
 - Empat pilihan jawaban dengan penanda A–D buatan UI (prefiks `A.` pada data dilepas).
 - Umpan balik animasi: jawaban benar berkedip hijau, jawaban salah bergetar, jawaban benar selalu ditandai.
 - Kotak penjelasan berisi status, jawaban benar, dan penjelasan.
@@ -83,9 +84,9 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, 
 - Skor berjalan (count-up), statistik benar/salah/combo, dan badge **Rekor baru**.
 - Konfeti saat sempurna atau memecahkan rekor (kecuali pengguna memilih reduced motion).
 - **XP & level** dihitung dari materi yang dibaca, total jawaban benar terbaik, dan bonus tantangan harian.
-- Menu utama menampilkan ring progres 25 bab, level, tombol **Lanjutkan**, dan kartu tantangan harian.
+- Menu utama menampilkan ring progres 25 bab sesuai level aktif, level belajar, tombol **Lanjutkan**, dan kartu tantangan harian. Hero, chip statistik, dan footer ikut berubah saat level diganti.
 - **Kartu kana harian** yang bisa dibalik untuk melihat romaji.
-- Pengaturan suara, furigana, tema, dan mode tampilan materi tersimpan di `localStorage`; reset progres tersedia lewat menu pengaturan.
+- Pengaturan suara, furigana, tema, dan mode tampilan materi tersimpan di `localStorage`; reset progres hanya menghapus level yang sedang aktif.
 
 ### Tampilan & aksesibilitas
 
