@@ -72,6 +72,7 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, 
 - **Kuis kana**: 10 soal acak dari 46 huruf; 3 pengecoh diambil dari romaji lain pada aksara yang sama.
 - **Kuis tata bahasa**: 10 soal per bab, total **500 soal** (250 N5 + 250 N4), masing-masing dengan penjelasan.
 - Empat pilihan jawaban dengan penanda A–D buatan UI (prefiks `A.` pada data dilepas).
+- Teks Jepang pada soal, pilihan, jawaban benar, dan penjelasan kuis tata bahasa/harian juga mendapat ruby furigana; kuis kanji tetap tanpa ruby.
 - Umpan balik animasi: jawaban benar berkedip hijau, jawaban salah bergetar, jawaban benar selalu ditandai.
 - Kotak penjelasan berisi status, jawaban benar, dan penjelasan.
 - **3 nyawa**, **combo** jawaban benar beruntun, dan skor.
@@ -85,7 +86,7 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, 
 - Konfeti saat sempurna atau memecahkan rekor (kecuali pengguna memilih reduced motion).
 - **XP & level** dihitung dari materi yang dibaca, total jawaban benar terbaik, dan bonus tantangan harian.
 - Menu utama menampilkan ring progres 25 bab sesuai level aktif, level belajar, tombol **Lanjutkan**, dan kartu tantangan harian. Hero, chip statistik, dan footer ikut berubah saat level diganti.
-- **Kartu kana harian** yang bisa dibalik untuk melihat romaji.
+- **Kartu kana harian** yang bisa dibalik untuk melihat romaji dan tetap tampil di N5 maupun N4.
 - Pengaturan suara, furigana, tema, dan mode tampilan materi tersimpan di `localStorage`; reset progres hanya menghapus level yang sedang aktif.
 
 ### Tampilan & aksesibilitas
@@ -127,23 +128,33 @@ Lalu buka `http://localhost:8000`.
 projek_baru/
 ├── index.html                # Struktur layar, modal, toast, urutan script
 ├── style.css                 # Tema, komponen, animasi, responsif
-├── app.js                    # Navigasi, render menu, materi, kuis, progres
+├── app.js                    # Navigasi, level, render menu, materi, kuis, progres
 ├── README.md
 └── data/
-    ├── core.js               # Kana, metadata bab, kamus furigana
+    ├── core.js               # Kana, metadata 50 bab, kamus furigana
     ├── materi/
-    │   ├── kana.js           # Tabel Hiragana & Katakana
-    │   ├── bab-01-05.js      # Materi Bab 1–5
-    │   ├── bab-06-10.js      # Materi Bab 6–10
-    │   ├── bab-11-15.js      # Materi Bab 11–15
-    │   ├── bab-16-20.js      # Materi Bab 16–20
-    │   └── bab-21-25.js      # Materi Bab 21–25
+    │   ├── kana.js           # Tabel Hiragana & Katakana (N5)
+    │   ├── bab-01-05.js      # Materi N5 Bab 1–5
+    │   ├── bab-06-10.js      # Materi N5 Bab 6–10
+    │   ├── bab-11-15.js      # Materi N5 Bab 11–15
+    │   ├── bab-16-20.js      # Materi N5 Bab 16–20
+    │   ├── bab-21-25.js      # Materi N5 Bab 21–25
+    │   ├── bab-26-30.js      # Materi N4 Bab 26–30
+    │   ├── bab-31-35.js      # Materi N4 Bab 31–35
+    │   ├── bab-36-40.js      # Materi N4 Bab 36–40
+    │   ├── bab-41-45.js      # Materi N4 Bab 41–45
+    │   └── bab-46-50.js      # Materi N4 Bab 46–50
     └── soal/
-        ├── bab-01-05.js      # 10 soal per bab (Bab 1–5)
-        ├── bab-06-10.js      # 10 soal per bab (Bab 6–10)
-        ├── bab-11-15.js      # 10 soal per bab (Bab 11–15)
-        ├── bab-16-20.js      # 10 soal per bab (Bab 16–20)
-        └── bab-21-25.js      # 10 soal per bab (Bab 21–25)
+        ├── bab-01-05.js      # 10 soal per bab (N5 Bab 1–5)
+        ├── bab-06-10.js      # 10 soal per bab (N5 Bab 6–10)
+        ├── bab-11-15.js      # 10 soal per bab (N5 Bab 11–15)
+        ├── bab-16-20.js      # 10 soal per bab (N5 Bab 16–20)
+        ├── bab-21-25.js      # 10 soal per bab (N5 Bab 21–25)
+        ├── bab-26-30.js      # 10 soal per bab (N4 Bab 26–30)
+        ├── bab-31-35.js      # 10 soal per bab (N4 Bab 31–35)
+        ├── bab-36-40.js      # 10 soal per bab (N4 Bab 36–40)
+        ├── bab-41-45.js      # 10 soal per bab (N4 Bab 41–45)
+        └── bab-46-50.js      # 10 soal per bab (N4 Bab 46–50)
 ```
 
 Urutan pemuatan script di `index.html` penting. Semua script memakai `defer` agar HTML selesai diparse lebih dulu:
@@ -152,9 +163,13 @@ Urutan pemuatan script di `index.html` penting. Semua script memakai `defer` aga
 <script defer src="data/core.js"></script>
 <script defer src="data/materi/kana.js"></script>
 <script defer src="data/materi/bab-01-05.js"></script>
-<!-- ... bab-06-10 sampai bab-21-25 ... -->
+<!-- ... materi N5 bab-06-10 sampai bab-21-25 ... -->
+<script defer src="data/materi/bab-26-30.js"></script>
+<!-- ... materi N4 bab-31-35 sampai bab-46-50 ... -->
 <script defer src="data/soal/bab-01-05.js"></script>
-<!-- ... bab-06-10 sampai bab-21-25 ... -->
+<!-- ... soal N5 bab-06-10 sampai bab-21-25 ... -->
+<script defer src="data/soal/bab-26-30.js"></script>
+<!-- ... soal N4 bab-31-35 sampai bab-46-50 ... -->
 <script defer src="app.js"></script>
 ```
 
@@ -166,12 +181,12 @@ Urutan pemuatan script di `index.html` penting. Semua script memakai `defer` aga
 
 ```text
 Menu Utama
- ├─ Kartu kana harian (flip)
+ ├─ Kartu kana harian (flip, N5 & N4)
  ├─ Ringkasan progres + level + Lanjutkan
  ├─ Tantangan Harian 25 soal (tema berganti tiap hari)
  ├─ Buku Materi → Daftar Materi → Pembaca Materi → Kuis bab
  └─ Arcade Kuis → Pilih Kuis ─┬─ Kuis Tata Bahasa / Kana
-                              ├─ Kuis Kanji (25 bab)
+                              ├─ Kuis Kanji (25 bab per level)
                               └─ Tantangan Harian
                                        └─ Arena Kuis → Layar Hasil
                                                        └─ Ulangi / Pilih kuis lain / Baca ulang
@@ -226,7 +241,7 @@ Elemen penting:
 | `modal-root`, `modal-title`, `modal-message`, `modal-confirm` | Modal konfirmasi kustom |
 | `toast-root` | Notifikasi ringkas |
 
-Tombol tema dan furigana muncul di topbar. Tombol suara muncul di topbar dan arena kuis; semuanya memakai `data-action` dan disinkronkan lewat `aria-pressed`.
+Tombol level, tema, dan furigana muncul di topbar. Tombol level menampilkan level aktif dan mengganti seluruh isi aplikasi ke level lain; tombol suara muncul di topbar dan arena kuis. Semuanya memakai `data-action` dan disinkronkan lewat `aria-pressed`.
 
 ### style.css
 
@@ -246,7 +261,7 @@ Mode gelap didefinisikan lewat `:root[data-theme="dark"]` yang menimpa token war
 
 Kelompok komponen:
 
-- `.app-shell`, `.topbar`, `.brand`, `.icon-btn` — kerangka dan bilah atas.
+- `.app-shell`, `.topbar`, `.brand`, `.icon-btn`, `.level-btn` — kerangka dan bilah atas.
 - `.home-hero`, `.daily-kana`, `.float-kana`, `.vertical-mark` — hero dan kartu kana.
 - `.dashboard`, `.progress-card`, `.ring-*`, `.level-card`, `.continue-card` — ringkasan belajar.
 - `.mode-grid`, `.mode-card` — dua pintu masuk utama.
@@ -269,11 +284,11 @@ Data dasar dan metadata; tidak ada logika aplikasi.
 | `katakanaData` | `Array<{char, romaji}>` | 46 huruf Katakana |
 | `materiDatabase` | `Object` | Objek kosong; diisi file di `data/materi/` |
 | `questionsDatabase` | `Object` | Objek kosong; diisi file di `data/soal/` |
-| `chapterInfo` | `Object` | Metadata 25 bab: `title`, `jp`, `topic` |
+| `chapterInfo` | `Object` | Metadata 50 bab (N5 1–25, N4 26–50): `title`, `jp`, `topic` |
 | `kanaInfo` | `Object` | Metadata materi kana: `title`, `jp`, `topic` |
-| `furiganaReadings` | `Object` | Kamus `kanji/frasa → bacaan` untuk anotasi ruby materi |
+| `furiganaReadings` | `Object` | Kamus `kanji/frasa → bacaan` untuk anotasi ruby materi dan teks kuis |
 
-Metadata menjadi sumber tunggal untuk menyusun menu, judul pembaca, dan label kuis. Kamus furigana berisi sekitar 470 entri dan dimuat sekali bersama data inti, sehingga tidak menambah request terpisah.
+Metadata menjadi sumber tunggal untuk menyusun menu, judul pembaca, dan label kuis. Kamus furigana berisi lebih dari 700 entri dasar dan otomatis diperkaya dari bacaan dalam kurung pada materi saat runtime, sehingga kosakata N4 baru langsung ikut teranotasi.
 
 ### File materi dan soal
 
@@ -285,11 +300,21 @@ Metadata menjadi sumber tunggal untuk menyusun menu, judul pembaca, dan label ku
 | `data/materi/bab-11-15.js` | `materiDatabase[11..15]` |
 | `data/materi/bab-16-20.js` | `materiDatabase[16..20]` |
 | `data/materi/bab-21-25.js` | `materiDatabase[21..25]` |
+| `data/materi/bab-26-30.js` | `materiDatabase[26..30]` |
+| `data/materi/bab-31-35.js` | `materiDatabase[31..35]` |
+| `data/materi/bab-36-40.js` | `materiDatabase[36..40]` |
+| `data/materi/bab-41-45.js` | `materiDatabase[41..45]` |
+| `data/materi/bab-46-50.js` | `materiDatabase[46..50]` |
 | `data/soal/bab-01-05.js` | `questionsDatabase[1..5]` |
 | `data/soal/bab-06-10.js` | `questionsDatabase[6..10]` |
 | `data/soal/bab-11-15.js` | `questionsDatabase[11..15]` |
 | `data/soal/bab-16-20.js` | `questionsDatabase[16..20]` |
 | `data/soal/bab-21-25.js` | `questionsDatabase[21..25]` |
+| `data/soal/bab-26-30.js` | `questionsDatabase[26..30]` |
+| `data/soal/bab-31-35.js` | `questionsDatabase[31..35]` |
+| `data/soal/bab-36-40.js` | `questionsDatabase[36..40]` |
+| `data/soal/bab-41-45.js` | `questionsDatabase[41..45]` |
+| `data/soal/bab-46-50.js` | `questionsDatabase[46..50]` |
 
 File-file ini memakai assignment langsung ke objek global, bukan deklarasi ulang:
 
@@ -316,6 +341,7 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 
 | Variabel | Nilai awal | Kegunaan |
 |---|---|---|
+| `activeLevel` | `"n5"` | Level yang sedang aktif (`n5` atau `n4`) |
 | `currentQuestions` | `[]` | Soal sesi kuis aktif |
 | `currentQuestionIndex` | `0` | Indeks soal |
 | `lives` | `3` | Sisa nyawa |
@@ -334,6 +360,7 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 
 | Kelompok | Fungsi penting |
 |---|---|
+| Level | `LEVEL_CONFIG`, `getLevelConfig`, `getRangeFilters`, `getChapterRanges`, `getMateriSequence`, `getDailyThemes`, `loadActiveLevel`, `setActiveLevel`, `toggleLevel`, `renderLevelUI`, `syncLevelButtons` |
 | Penyimpanan | `storageRead/Write/Remove`, `getSettings`, `getReadMateri`, `getBestScores`, `saveBestScore` |
 | Statistik | `getLearnerStats`, `getReadKeys`, `countReadMateri`, `countReadChapters`, `resetProgressData` |
 | Navigasi | `showScreen`, `goHome`, `showMateriMenu`, `showQuizMenu`, `showKanjiMenu` |
@@ -341,7 +368,7 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 | Menu utama | `getDailyKana`, `renderDailyKana`, `renderMainProgress`, `renderLevelCard`, `renderContinueCard`, `renderDailyChallenge`, `renderMain` |
 | Menu materi/kuis | `renderMateriMenu/List`, `renderQuizMenu/List`, `renderKanjiMenu/List`, `setMenuRange`, `handleSearchInput`, `clearSearch` |
 | Pembaca | `normalizeMateriContent`, `buildMateriSections`, `classifyMateriSection`, `buildReaderToc`, `showMateri`, `prevMateri`, `nextMateri`, `updateReadingProgress`, `updateReaderCta` |
-| Furigana | `createFuriganaFragment`, `createDictionaryFragment`, `furiganizeTextNode`, `applyFurigana`, `applyFuriganaToMateri`, `syncFuriganaButtons`, `toggleFurigana` |
+| Furigana | `createFuriganaFragment`, `createDictionaryFragment`, `furiganizeTextNode`, `applyFurigana`, `applyFuriganaToMateri`, `syncFuriganaButtons`, `toggleFurigana`, `harvestFuriganaReadings` |
 | Mode tampilan | `isMateriSectionVisible`, `syncReaderToc`, `syncMateriLayoutButtons`, `applyMateriLayout`, `setMateriLayout` |
 | Ekstraksi kanji | `getKanjiByChapter`, `getKanjiPool`, `createKanjiQuestion`, `buildKanjiQuestions` |
 | Kuis | `startQuiz`, `buildKanaQuestions`, `showQuestion`, `checkAnswer`, `nextQuestion`, `endQuiz`, `retryQuiz`, `requestExitQuiz` |
@@ -354,7 +381,8 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 - `startQuiz(1)` tetap didukung: parameter angka dianggap kuis grammar bab tersebut.
 - Saat soal ditampilkan, pilihan dirender ulang dari data dan prefiks `A.`/`B.` dilepas.
 - Materi dirender sekali sebagai `.materi-section`; pergantian mode hanya mengubah `data-layout` di `#materi-body`, sehingga furigana tidak dibuat ulang. Daftar isi ikut menyembunyikan bagian yang tidak aktif.
-- Anotasi kamus hanya dipakai di pembaca materi (`applyFuriganaToMateri`). Soal kuis tetap memakai pola bacaan dalam kurung agar ringan.
+- Anotasi kamus dipakai di pembaca materi dan teks kuis tata bahasa/harian. Bacaan dalam kurung tetap diprioritaskan; kuis kanji tidak memakai ruby karena bacaan justru diuji.
+- Ganti level akan membersihkan pencarian/filter, membatalkan state kuis, dan membuka menu utama level tujuan. Progres, skor, dan tantangan harian tiap level terpisah.
 - Kuis kanji tidak memanggil `applyFurigana`; saat `data-quiz-mode="kanji"` semua `rt` disembunyikan.
 - Menu materi, kuis, dan kanji dirender saat dibuka (bukan saat `init()`) agar halaman utama lebih cepat tampil.
 - Klik ganda dicegah dengan flag `answered` dan `disabled` pada tombol.
@@ -378,6 +406,7 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 6. Persentase = `benar / total × 100`. Ambang lulus tampilan adalah **70%**.
 7. Cap hasil: **満点** (100%), **合格** (≥ 70%), **再挑戦** (nyawa habis), **復習** (selain itu).
 8. Skor terbaik disimpan per kategori (`kana-hiragana`, `kana-katakana`, `grammar-<bab>`, `kanji-<bab>`) dan diperbarui bila rasio skor baru **lebih tinggi atau sama** dengan sebelumnya.
+9. Total skor maksimum per level: **N5 = 520** (250 grammar + 250 kanji + 20 kana) dan **N4 = 500** (250 grammar + 250 kanji).
 
 **Kuis kanji**
 
@@ -388,10 +417,10 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 **Tantangan harian**
 
 - 25 soal, 5 nyawa, dan ambang lulus 70%.
-- Tema ditentukan dari tanggal: Campuran → Pola Kalimat → Kanji → Kana → Kosakata, berulang.
-- Seed tanggal membuat set soal stabil dalam satu hari dan berubah pada hari berikutnya.
+- Tema ditentukan dari tanggal. N5: Campuran → Pola Kalimat → Kanji → Kana → Kosakata. N4: Campuran → Pola Kalimat → Kanji → Kosakata (tanpa kana). Keduanya berulang.
+- Seed tanggal + level membuat set soal stabil dalam satu hari, berbeda pada hari berikutnya, dan terpisah antar level.
 - Hadiah: **500 XP** saat lulus, **800 XP** saat sempurna. Hanya diklaim sekali per hari; mengulang tidak menambah XP.
-- Hadiah harian ikut dihitung dalam total XP level.
+- Hadiah harian ikut dihitung dalam total XP level aktif.
 
 **XP & level**
 
@@ -406,17 +435,24 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 
 | Key | Isi |
 |---|---|
-| `n5-read-materi` | Array key materi yang sudah dibaca (`"kana"` atau angka bab) |
-| `n5-best-scores` | Objek skor terbaik, mis. `{ "grammar-6": { "score": 9, "total": 10 } }` |
-| `n5-last-materi` | Materi terakhir untuk tombol **Lanjutkan** |
-| `n5-settings` | Pengaturan aplikasi: `{ "sound": true/false, "furigana": true/false, "theme": "light"/"dark", "materiLayout": "kosakata"/"bunpou"/"gabungan" }` |
-| `n5-daily-challenge-v2` | Rekor tantangan harian: tanggal, tema, skor terbaik, status lulus/sempurna, XP, dan jumlah percobaan |
+| `nihongo-active-level` | Level terakhir yang dipilih: `"n5"` atau `"n4"` |
+| `n5-read-materi` | Array key materi N5 yang sudah dibaca (`"kana"` atau angka bab) |
+| `n4-read-materi` | Array key materi N4 yang sudah dibaca (angka Bab 26–50) |
+| `n5-best-scores` | Objek skor terbaik N5, mis. `{ "grammar-6": { "score": 9, "total": 10 } }` |
+| `n4-best-scores` | Objek skor terbaik N4, mis. `{ "kanji-40": { "score": 10, "total": 10 } }` |
+| `n5-last-materi` | Materi N5 terakhir untuk tombol **Lanjutkan** |
+| `n4-last-materi` | Materi N4 terakhir untuk tombol **Lanjutkan** |
+| `n5-settings` | Pengaturan global: `{ "sound": true/false, "furigana": true/false, "theme": "light"/"dark", "materiLayout": "kosakata"/"bunpou"/"gabungan" }` |
+| `n5-daily-challenge-v2` | Rekor tantangan harian N5: tanggal, tema, skor terbaik, status lulus/sempurna, XP, dan jumlah percobaan |
+| `n4-daily-challenge-v2` | Rekor tantangan harian N4 dengan struktur yang sama |
+| `n5-daily-challenge-v2-total` | Akumulasi XP tantangan harian N5 untuk perhitungan level |
+| `n4-daily-challenge-v2-total` | Akumulasi XP tantangan harian N4 untuk perhitungan level |
 
 Perilaku:
 
-- Membuka materi otomatis menandainya sudah dibaca dan memperbarui riwayat lanjutkan.
-- Progres bab dihitung dari **25 bab**; tabel kana punya cap sendiri dan tetap memberi XP, tetapi tidak menambah hitungan bab.
-- Reset progres menghapus data progres, skor, riwayat lanjutkan, dan rekor harian; **pengaturan suara, tema, furigana, dan mode tampilan materi tetap disimpan**.
+- Membuka materi otomatis menandainya sudah dibaca dan memperbarui riwayat lanjutkan pada level tersebut.
+- Progres bab dihitung dari **25 bab per level**. Tabel kana (khusus N5) punya cap sendiri dan tetap memberi XP, tetapi tidak menambah hitungan bab.
+- Reset progres hanya menghapus data level yang sedang aktif: materi dibaca, skor, riwayat lanjutkan, rekor harian, dan akumulasi XP harian. **Pengaturan suara, tema, furigana, mode tampilan materi, dan level aktif tetap disimpan.**
 - Jika `localStorage` diblokir, aplikasi tetap berjalan untuk sesi tersebut tanpa menyimpan progres.
 
 ---
@@ -516,7 +552,7 @@ chapterInfo[nomorBab] = {
 ### 1. Menambah materi bab baru
 
 ```js
-materiDatabase[26] = `
+materiDatabase[51] = `
 <p>Isi materi...</p>
 <h4>📚 Kosakata Kunci</h4>
 <ul class="vocab-list">...</ul>
@@ -524,19 +560,19 @@ materiDatabase[26] = `
 <p>...</p>
 `;
 
-chapterInfo[26] = {
+chapterInfo[51] = {
     title: "Judul Singkat",
     jp: "フレーズ",
     topic: "Pola utama"
 };
 ```
 
-Letakkan materi di file rentang yang sesuai di `data/materi/` (buat file baru bila perlu), muat file itu di `index.html`, lalu tambahkan rentangnya ke `CHAPTER_RANGES` dan `MATERI_SEQUENCE` di `app.js` (mis. `[26, 30]` dan `26`). Kartu menu muncul otomatis selama bab ada di `chapterInfo` dan rentang tersebut. Tambahkan juga bacaan kanji barunya ke `furiganaReadings`.
+Letakkan materi di file rentang yang sesuai di `data/materi/` (buat file baru bila perlu), muat file itu di `index.html`, lalu sesuaikan `end` dan `ranges` pada `LEVEL_CONFIG` di `app.js` agar nomor tersebut termasuk level yang dituju. N5 memakai Bab 1–25 dan N4 Bab 26–50. Kartu menu muncul otomatis selama bab ada di `chapterInfo` dan rentangnya aktif. Tambahkan juga bacaan kanji barunya ke `furiganaReadings`.
 
 ### 2. Menambah soal kuis bab baru
 
 ```js
-questionsDatabase[26] = [
+questionsDatabase[51] = [
     {
         q: "Soal pertama...",
         options: ["A. ...", "B. ...", "C. ...", "D. ..."],
@@ -589,6 +625,6 @@ Pastikan ambang XP berurutan naik.
 - **Font eksternal**: Google Fonts dimuat via CDN; fallback sistem dipakai bila offline.
 - **Soal kana digenerate ulang** setiap sesi, sehingga huruf, urutan soal, dan posisi jawaban berubah.
 - **Konten original**: materi dan soal adalah ringkasan serta latihan yang ditulis sendiri, bukan reproduksi teks buku.
-- **Cakupan N5**: Bab 1–25 mengikuti Minna no Nihongo I; materi N5 lain di luar cakupan belum tersedia.
+- **Cakupan level**: N5 = Bab 1–25 (Minna no Nihongo I) dan N4 = Bab 26–50 (Minna no Nihongo II). Materi level lain di luar cakupan belum tersedia.
 - **Keamanan konten**: materi dimasukkan via `innerHTML`; sumbernya string statis yang dikelola sendiri, bukan input pengguna.
 - Aplikasi memakai JavaScript modern (arrow function, template literal, `const`/`let`) dan ditujukan untuk browser modern.

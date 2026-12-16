@@ -934,16 +934,20 @@ function getDailyKana() {
 }
 
 function renderDailyKana() {
+    const card = byId("daily-kana");
+    if (card) card.classList.remove("hidden");
+
     const kana = getDailyKana();
     const charEl = byId("daily-kana-char");
     const romajiEl = byId("daily-kana-romaji");
     const scriptEl = byId("daily-kana-script");
-    const card = byId("daily-kana");
 
     if (charEl) charEl.textContent = kana.char;
     if (romajiEl) romajiEl.textContent = kana.romaji;
     if (scriptEl) scriptEl.textContent = kana.script;
     if (card) card.classList.remove("is-revealed");
+    const hint = byId("daily-kana-hint");
+    if (hint) hint.textContent = "klik untuk buka";
 }
 
 function flipDailyKana() {
@@ -1513,6 +1517,30 @@ function harvestFuriganaReadings() {
     if (typeof materiDatabase === "undefined" || typeof furiganaReadings === "undefined") return;
 
     const pattern = /([\u3040-\u30ff\u4e00-\u9faf々ー・]+)\s*[（(]\s*([\u3040-\u30ffー・]+)/g;
+
+    /* Rapikan kata yang terambil beserta partikel/kana di depannya.
+       Contoh: "を踏まれました (ふまれました)" disimpan sebagai
+       "踏まれました". Pasangan yang kana akhirnya tidak sejajar
+       dengan bacaan (mis. "お世話になります (これから)") dilewati. */
+    const alignHarvestWord = (word, reading) => {
+        const leadMatch = word.match(/^[\u3040-\u30ffー・]+/);
+        if (leadMatch) {
+            const lead = leadMatch[0];
+            let keep = 0;
+            for (let length = Math.min(lead.length, reading.length); length > 0; length--) {
+                if (lead.endsWith(reading.slice(0, length))) {
+                    keep = length;
+                    break;
+                }
+            }
+            word = word.slice(lead.length - keep);
+        }
+
+        const trailMatch = word.match(/[\u3040-\u30ffー・]+$/);
+        if (trailMatch && !reading.endsWith(trailMatch[0])) return null;
+        return word ? { word, reading } : null;
+    };
+
     Object.values(materiDatabase).forEach(html => {
         if (typeof html !== "string") return;
         const text = html.replace(/<[^>]+>/g, " ");
@@ -1521,7 +1549,12 @@ function harvestFuriganaReadings() {
             const word = match[1].trim();
             const reading = match[2].trim();
             if (!KANJI_PATTERN.test(word) || !reading) continue;
-            if (!(word in furiganaReadings)) furiganaReadings[word] = reading;
+            const aligned = alignHarvestWord(word, reading);
+            if (!aligned || !KANJI_PATTERN.test(aligned.word)) continue;
+            if (!alignsKanaReading(aligned.word, aligned.reading)) continue;
+            const resolved = resolveFuriganaWord(aligned.word, aligned.reading);
+            if (!KANJI_PATTERN.test(resolved)) continue;
+            if (!(resolved in furiganaReadings)) furiganaReadings[resolved] = aligned.reading;
         }
     });
 }
@@ -1548,6 +1581,40 @@ function isKanaLike(char) {
     return /[\u3040-\u30ffー・～〜]/.test(char);
 }
 
+/* Periksa apakah bacaan benar-benar sejajar dengan kata: setiap
+   kelompok kana harus muncul persis di bacaan, sedangkan kelompok
+   kanji/angka boleh dipetakan ke potongan bacaan yang tidak kosong.
+   Contoh yang ditolak: "私がご案内" + "ごあんない". */
+function alignsKanaReading(word, reading) {
+    const memo = new Map();
+    const canAlign = (wordIndex, readingIndex) => {
+        if (wordIndex === word.length) return readingIndex === reading.length;
+        if (readingIndex >= reading.length) return false;
+
+        const key = `${wordIndex}:${readingIndex}`;
+        if (memo.has(key)) return memo.get(key);
+
+        let result = false;
+        if (isKanaLike(word[wordIndex])) {
+            let end = wordIndex;
+            while (end < word.length && isKanaLike(word[end])) end++;
+            const group = word.slice(wordIndex, end);
+            result = reading.startsWith(group, readingIndex)
+                && canAlign(end, readingIndex + group.length);
+        } else {
+            let end = wordIndex;
+            while (end < word.length && !isKanaLike(word[end])) end++;
+            for (let next = readingIndex + 1; next <= reading.length && !result; next++) {
+                result = canAlign(end, next);
+            }
+        }
+
+        memo.set(key, result);
+        return result;
+    };
+    return canAlign(0, 0);
+}
+
 function createFuriganaFragment(word, reading) {
     let wordStart = 0;
     let readingStart = 0;
@@ -1572,17 +1639,36 @@ function createFuriganaFragment(word, reading) {
 
     const leadingKana = core.match(/^[～〜\u3040-\u30ffー・]+/);
     if (leadingKana && KANJI_PATTERN.test(core.slice(leadingKana[0].length))) {
-        prefix += leadingKana[0];
-        core = core.slice(leadingKana[0].length);
+        const lead = leadingKana[0];
+        let shared = 0;
+        for (let length = Math.min(lead.length, coreReading.length); length > 0; length--) {
+            if (lead.endsWith(coreReading.slice(0, length))) {
+                shared = length;
+                break;
+            }
+        }
+        prefix += lead;
+        core = core.slice(lead.length);
+        if (shared) coreReading = coreReading.slice(shared);
     }
 
     const trailingKana = core.match(/[\u3040-\u30ffー・]+$/);
     if (trailingKana && KANJI_PATTERN.test(core.slice(0, -trailingKana[0].length))) {
-        suffix = trailingKana[0] + suffix;
-        core = core.slice(0, -trailingKana[0].length);
+        const trail = trailingKana[0];
+        let shared = 0;
+        for (let length = Math.min(trail.length, coreReading.length); length > 0; length--) {
+            if (trail.startsWith(coreReading.slice(-length))) {
+                shared = length;
+                break;
+            }
+        }
+        suffix = trail + suffix;
+        core = core.slice(0, -trail.length);
+        if (shared) coreReading = coreReading.slice(0, -shared);
     }
 
     if (!core || !coreReading || !KANJI_PATTERN.test(core)) return null;
+    if (!alignsKanaReading(core, coreReading)) return null;
 
     const ruby = document.createElement("ruby");
     ruby.textContent = core;
@@ -1595,6 +1681,26 @@ function createFuriganaFragment(word, reading) {
     fragment.appendChild(ruby);
     if (suffix) fragment.appendChild(document.createTextNode(suffix));
     return fragment;
+}
+
+/* Pilih bagian kata yang benar-benar diterangkan bacaan dalam kurung.
+   Contoh: "日本へ来ました (きました)" → "来ました";
+   "使う形 (かたち)" → "形"; "私がご案内 (ごあんない)" → "ご案内". */
+function resolveFuriganaWord(word, reading) {
+    for (let start = 0; start < word.length; start++) {
+        const candidate = word.slice(start);
+        if (!KANJI_PATTERN.test(candidate)) continue;
+        if (furiganaReadings && furiganaReadings[candidate] === reading
+            && alignsKanaReading(candidate, reading)) {
+            return candidate;
+        }
+    }
+    for (let start = 0; start < word.length; start++) {
+        const candidate = word.slice(start);
+        if (!KANJI_PATTERN.test(candidate)) continue;
+        if (alignsKanaReading(candidate, reading)) return candidate;
+    }
+    return word;
 }
 
 function createDictionaryFragment(text) {
@@ -1665,10 +1771,12 @@ function furiganizeTextNode(node, useDictionary) {
         let match;
         while ((match = FURIGANA_PATTERN.exec(text)) !== null) {
             if (!KANJI_PATTERN.test(match[1])) continue;
-            const rubyFragment = createFuriganaFragment(match[1], match[2]);
+            const word = resolveFuriganaWord(match[1], match[2]);
+            const rubyFragment = createFuriganaFragment(word, match[2]);
             if (!rubyFragment) continue;
+            const offset = match[1].length - word.length;
             conversions.push({
-                start: match.index,
+                start: match.index + offset,
                 end: match.index + match[0].length,
                 fragment: rubyFragment
             });
@@ -2375,7 +2483,7 @@ function showQuestion() {
 
     const questionText = byId("question-text");
     questionText.textContent = question.q;
-    if (quizType !== "kanji") applyFurigana(questionText);
+    if (quizType !== "kanji") applyFurigana(questionText, { dictionary: true });
 
     byId("score-display").textContent = String(score);
     renderHearts();
@@ -2392,7 +2500,7 @@ function showQuestion() {
             </button>
         `;
     }).join("");
-    if (quizType !== "kanji") applyFurigana(optionsContainer);
+    if (quizType !== "kanji") applyFurigana(optionsContainer, { dictionary: true });
 
     const explanation = byId("explanation-box");
     explanation.className = "explanation hidden";
@@ -2483,11 +2591,11 @@ function checkAnswer(selectedIndex) {
 
     const correctAnswerEl = byId("correct-answer");
     correctAnswerEl.textContent = `Jawaban benar: ${cleanOption(question.options[question.correct])}`;
-    if (quizType !== "kanji") applyFurigana(correctAnswerEl);
+    if (quizType !== "kanji") applyFurigana(correctAnswerEl, { dictionary: true });
 
     const explanationTextEl = byId("explanation-text");
     explanationTextEl.textContent = question.exp;
-    if (quizType !== "kanji") applyFurigana(explanationTextEl);
+    if (quizType !== "kanji") applyFurigana(explanationTextEl, { dictionary: true });
 
     byId("quiz-progress").style.width = `${((currentQuestionIndex + 1) / currentQuestions.length) * 100}%`;
 

@@ -63,6 +63,6 @@ questionsDatabase[30] = [
     {"q":"「ホテルの予約をしておきます」artinya…","options":["A. Saya akan memesan hotel lebih dulu","B. Saya sudah membatalkan hotel","C. Saya sedang di hotel","D. Saya tidak memesan hotel"],"correct":0,"exp":"ておきます = menyiapkan lebih dulu."},
     {"q":"玄関に花を（　）。","options":["A. 飾ります","B. 飾れます","C. 飾らせます","D. 飾っています"],"correct":0,"exp":"飾ります = menghias/menampilkan."},
     {"q":"書類は引き出しに（　）ください。","options":["A. しまって","B. しまい","C. しまう","D. しまった"],"correct":0,"exp":"しまいます = menyimpan; てください = tolong."},
-    {"q":"「予定表」artinya…","options":["A. Tabel jadwal","B. Buku catatan","C. Papan tulis","D. Kartu nama"],"correct":0,"exp":"予定 = rencana; 表 = tabel."},
+    {"q":"「予定表」artinya…","options":["A. Tabel jadwal","B. Buku catatan","C. Papan tulis","D. Kartu nama"],"correct":0,"exp":"予定表 (よていひょう) = tabel jadwal."},
     {"q":"「まだ昼ご飯を食べていません」artinya…","options":["A. Saya belum makan siang","B. Saya sudah makan siang","C. Saya sedang makan siang","D. Saya tidak suka makan siang"],"correct":0,"exp":"まだ + ていません = belum."}
 ];

@@ -7,7 +7,7 @@ questionsDatabase[1] = [
     {"q":"マリアさん (＿＿) 学生 (がくせい) です。 (Menyatakan subjek kedua)","options":["A. も","B. は","C. の","D. が"],"correct":0,"exp":"Partikel 'も' berarti 'juga'."},
     {"q":"あの方 (かた) は (＿＿) ですか。 ...イーさんです。 (Menanyakan orang lain dengan sopan)","options":["A. だれ","B. どなた","C. 何 (なん)","D. どこ"],"correct":1,"exp":"Bentuk sopan 'どなた'."},
     {"q":"カリナさんは 医者 (いしゃ) (＿＿) じゃありません。 (Menyatakan penyangkalan profesi)","options":["A. は","B. なし (tanpa partikel)","C. に","D. も"],"correct":1,"exp":"Pola kalimat negatif."},
-    {"q":"タワポンさんは (＿＿) ですか。 ...9歳 (さい) です。 (Menanyakan umur)","options":["A. 何歳 (なんさい)","B. 何年 (なんねん)","C. どなた","D. 何 (なに)"],"correct":0,"exp":"Menanyakan umur."},
+    {"q":"タワポンさんは (＿＿) ですか。 ...9歳 (きゅうさい) です。 (Menanyakan umur)","options":["A. 何歳 (なんさい)","B. 何年 (なんねん)","C. どなた","D. 何 (なに)"],"correct":0,"exp":"Menanyakan umur."},
     {"q":"IMC (＿＿) 社員 (しゃいん) です。 (Menjelaskan kepemilikan/asosiasi)","options":["A. は","B. が","C. の","D. を"],"correct":2,"exp":"Partikel 'の' untuk kepemilikan/asosiasi."},
     {"q":"ミラーさんは アメリカ (＿＿) です。 (Menyatakan asal negara)","options":["A. 人 (じん)","B. 歳 (さい)","C. 名 (な)","D. 方 (かた)"],"correct":0,"exp":"Kewarganegaraan '人'."},
     {"q":"お名前 (なまえ) (＿＿) 何 (なん) ですか。 (Menanyakan nama)","options":["A. は","B. が","C. の","D. に"],"correct":0,"exp":"Menanyakan nama."},
