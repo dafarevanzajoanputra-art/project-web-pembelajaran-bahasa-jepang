@@ -1,0 +1,9 @@
+# Rahasia / konfigurasi lokal
+.env
+.env.local
+
+# Dihasilkan oleh scripts/generate-config.js (berisi URL + anon key dari env)
+config.js
+
+# Vercel
+.vercel

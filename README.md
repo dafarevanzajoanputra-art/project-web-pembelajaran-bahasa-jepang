@@ -2,7 +2,7 @@
 
 Aplikasi web statis untuk belajar bahasa Jepang level N5 dan N4 dengan suasana **buku catatan washi + arcade kuis**. Isinya: tabel Hiragana/Katakana, ringkasan tata bahasa Bab 1–50, 500 soal tata bahasa (250 N5 + 250 N4), 50 kuis kanji, tantangan harian per level, furigana ruby untuk seluruh materi, tiga mode tampilan materi, mode gelap, sistem nyawa, combo, XP, streak harian, dan cap belajar.
 
-Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, maupun proses build. Created by **Dava Revanza Joan Putra**.
+Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework maupun bundler. Login Google opsional memakai **Supabase** (dimuat via CDN); tanpa login, seluruh fitur belajar tetap berjalan penuh sebagai tamu. Created by **Dava Revanza Joan Putra**.
 
 > Cakupan: **N5 = Bab 1–25** dari *Minna no Nihongo I edisi 2*; **N4 = Bab 26–50** dari *Minna no Nihongo II edisi 2*. Tombol level di topbar mengganti seluruh isi aplikasi, dan progres kedua level disimpan terpisah. Seluruh materi ditulis ulang sebagai ringkasan belajar mandiri dan **bukan salinan buku**.
 
@@ -10,6 +10,7 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, 
 
 - [Fitur](#fitur)
 - [Menjalankan Aplikasi](#menjalankan-aplikasi)
+- [Setup Login Google & Supabase](#setup-login-google--supabase)
 - [Struktur Proyek](#struktur-proyek)
 - [Alur Aplikasi](#alur-aplikasi)
 - [Panduan File](#panduan-file)
@@ -18,6 +19,8 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, 
   - [data/core.js](#datacorejs)
   - [File materi dan soal](#file-materi-dan-soal)
   - [app.js](#appjs)
+  - [auth.js](#authjs)
+  - [supabase/schema.sql dan scripts/generate-config.js](#supabaseschemasql-dan-scriptgenerate-configjs)
 - [Aturan Kuis & Penilaian](#aturan-kuis--penilaian)
 - [Penyimpanan Progres](#penyimpanan-progres)
 - [Format Data](#format-data)
@@ -71,6 +74,22 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, 
 - Perhitungan memakai **tanggal lokal perangkat** (`getLocalDateString()`), bukan UTC. Jika melewati satu hari atau lebih, tampilan streak kembali 0 tetapi rekor terpanjang tetap tersimpan; jika jam perangkat mundur, data tidak diubah.
 - Data disimpan di `nn_streak` (maks. 60 hari aktif terakhir) dan akumulator XP harian di `nn_streak_xp`. Streak bersifat global untuk kedua level dan ikut dihapus saat reset progres.
 
+### Login Google & profil (opsional)
+
+- Tombol **Masuk dengan Google** di topbar. Tanpa login, seluruh materi, kuis, XP, streak, dan pengaturan tetap dapat dipakai penuh (mode tamu).
+- Login memakai **Supabase Auth** (Google OAuth, alur PKCE) melalui `@supabase/supabase-js` dari CDN.
+- Setelah login pertama kali (belum punya baris `public.profiles`), muncul **layar onboarding** untuk memilih:
+  - **Username unik** 3–20 karakter, hanya huruf kecil, angka, dan underscore (`^[a-z0-9_]{3,20}$`). Ketersediaan dicek otomatis ke Supabase; username tidak valid atau sudah dipakai ditolak dengan pesan berbahasa Indonesia.
+  - **Avatar preset** (16 pilihan emoji: Sakura, Rubah, Kucing, Panda, dan lainnya). Tidak ada fitur upload foto.
+- Tombol onboarding **Nanti saja** menutup layar tanpa menyimpan; tombol profil di topbar menampilkan **Lengkapi profil** dan dapat dipakai kapan saja. Onboarding tidak muncul lagi setelah profil tersimpan.
+- Tombol **Profil** di topbar menampilkan avatar dan `@username`. Panel profil berisi:
+  - avatar, username, dan identitas akun (tanpa email/nama asli);
+  - statistik dasar dari data lokal perangkat: **total XP N5 + N4**, **streak saat ini**, **streak terpanjang**, dan **jumlah bab selesai dari 50 bab**;
+  - form **edit profil** untuk mengubah username (validasi dan cek ketersediaan sama) dan avatar;
+  - tombol **Keluar** untuk logout.
+- State yang ditangani: loading saat memeriksa sesi/profil/username, error jaringan dengan tombol coba lagi, serta **sesi kedaluwarsa** yang mengembalikan pengguna ke mode tamu dengan pemberitahuan.
+- Privasi: hanya `username` dan `avatar_id` yang disimpan di tabel profil dan dapat dibaca pengguna terautentikasi lain. Aplikasi tidak pernah menampilkan email atau nama asli pengguna lain. Statistik profil dihitung dari `localStorage` perangkat ini, bukan disimpan ke server.
+
 ### Tampilan & pengaturan
 
 - **Mode gelap/cerah** dengan tombol di topbar. Pilihan tema, furigana, dan mode tampilan materi disimpan, serta tema dan furigana diterapkan sebelum CSS dimuat agar tidak berkedip.
@@ -112,22 +131,115 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, 
 
 ## Menjalankan Aplikasi
 
-Tidak diperlukan instalasi atau proses build.
+Mode tamu tidak memerlukan instalasi atau proses build.
 
 **Cara 1 — Langsung buka file**
 
-Buka `index.html` di browser modern (Chrome, Edge, Firefox, atau Safari).
+Buka `index.html` di browser modern (Chrome, Edge, Firefox, atau Safari). Semua fitur belajar berjalan, tetapi login Google tidak tersedia di `file://`.
 
 **Cara 2 — Server lokal (opsional)**
 
 ```bash
 cd projek_baru
-python -m http.server 8000
+python -m http.server 8123
 ```
 
-Lalu buka `http://localhost:8000`.
+Lalu buka `http://localhost:8123`. Untuk mengaktifkan login Google di lokal, ikuti [Setup Login Google & Supabase](#setup-login-google--supabase) setelah membuat `.env`.
 
-> Google Fonts dimuat dari CDN. Tanpa koneksi internet, aplikasi tetap berjalan dengan font fallback sistem. `localStorage` bekerja baik pada `file://` maupun server lokal.
+> Google Fonts dan pustaka Supabase dimuat dari CDN. Tanpa koneksi internet, aplikasi tetap berjalan sebagai tamu dengan font fallback sistem; login dan sinkronisasi profil memerlukan internet. `localStorage` bekerja baik pada `file://` maupun server lokal.
+
+---
+
+## Setup Login Google & Supabase
+
+Tanpa langkah ini, tombol **Masuk dengan Google** tetap tampil dan mode tamu berjalan normal; saat diklik akan muncul panduan singkat. Login juga tidak akan memblokir fitur belajar jika CDN gagal dimuat atau sesi kedaluwarsa.
+
+### 1. Membuat project Supabase
+
+1. Masuk ke [supabase.com](https://supabase.com) lalu buat project baru (pilih region terdekat, mis. Singapore).
+2. Tunggu hingga project siap, lalu buka **Project Settings → API** (atau **Data API**). Catat dua nilai:
+   - **Project URL** — bentuknya `https://<project-ref>.supabase.co`.
+   - **anon / publishable key** — kunci publik untuk browser. **Jangan pernah** memakai `service_role` key di frontend; generator konfigurasi akan menolak key bertipe `service_role`.
+
+### 2. Menjalankan skema database (`supabase/schema.sql`)
+
+1. Di dashboard Supabase, buka **SQL Editor → New query**.
+2. Salin seluruh isi `supabase/schema.sql` dari proyek ini, tempel, lalu klik **Run**.
+3. Skrip aman dijalankan ulang. Skrip membuat tabel `public.profiles`, constraint username `^[a-z0-9_]{3,20}$`, kolom `avatar_id` default `'default'`, mengaktifkan **Row Level Security**, serta mengatur policy dan hak akses kolom:
+   - **SELECT** untuk `authenticated` atas kolom `id`, `username`, `avatar_id` saja (untuk kebutuhan tampilan/leaderboard; email dan nama asli di `auth.users` tidak pernah ikut terbaca).
+   - **INSERT** hanya untuk baris dengan `id = auth.uid()`.
+   - **UPDATE** hanya untuk baris milik sendiri (`using` dan `with check` `auth.uid() = id`), sehingga `id` tidak bisa dipindahkan ke pengguna lain.
+   - **DELETE** tidak diizinkan dari client (tidak ada policy maupun grant delete). Baris terhapus otomatis saat akun auth dihapus (`ON DELETE CASCADE`).
+4. Opsional: buka **Table Editor → profiles** untuk memastikan tabel dan RLS aktif.
+
+### 3. Mengaktifkan Google OAuth di Google Cloud & Supabase
+
+1. Buka [Google Cloud Console](https://console.cloud.google.com/) → pilih atau buat project → **APIs & Services → OAuth consent screen**. Pilih tipe **External**, isi nama aplikasi dan email developer, lalu simpan. Tambahkan scope `userinfo.email` dan `userinfo.profile` (biasanya sudah default), lalu tambahkan akun Google kamu sebagai **test user** selama aplikasi masih berstatus testing.
+2. Masuk ke **APIs & Services → Credentials → Create Credentials → OAuth client ID**, pilih tipe **Web application**.
+3. Isi **Authorized JavaScript origins**:
+   - `https://web-pembelajaran-bahasa-jepang.vercel.app`
+   - `http://localhost:8123` (sesuaikan port server lokal yang dipakai; `http://localhost:8000` bila memakai contoh lama)
+4. Isi **Authorized redirect URIs** dengan callback Supabase milikmu (ganti `<project-ref>`):
+   - `https://<project-ref>.supabase.co/auth/v1/callback`
+
+   Callback ini yang menerima balasan Google; halaman aplikasi (Vercel/localhost) diatur di langkah berikutnya melalui Supabase.
+5. Simpan Client ID dan Client Secret.
+6. Di dashboard Supabase buka **Authentication → Providers → Google**, aktifkan provider, lalu tempel **Client ID** dan **Client Secret** dari Google Cloud, kemudian **Save**.
+
+### 4. Mengisi Authorized redirect URL di Supabase
+
+1. Buka **Authentication → URL Configuration** di Supabase.
+2. Isi **Site URL** dengan domain produksi:
+   - `https://web-pembelajaran-bahasa-jepang.vercel.app`
+3. Pada **Redirect URLs**, tambahkan halaman yang boleh menjadi tujuan kembali setelah login:
+   - `https://web-pembelajaran-bahasa-jepang.vercel.app/**`
+   - `http://localhost:8123/**` (atau port lokal yang kamu pakai)
+
+   Wildcard `/**` diperlukan karena aplikasi mengarahkan kembali ke URL halaman saat ini (mis. `/` atau `/index.html`). Jika menguji preview deployment Vercel, tambahkan juga domain preview tersebut. Tanpa entri ini, Supabase menolak redirect dan login gagal kembali ke aplikasi.
+
+### 5. Mengisi environment variable lokal dan Vercel
+
+Proyek memakai alur **CDN + script konfigurasi minimal** tanpa bundler:
+
+- `.env` (lokal, **masuk `.gitignore`**) — salin dari `.env.example`:
+  ```env
+  SUPABASE_URL=https://<project-ref>.supabase.co
+  SUPABASE_ANON_KEY=<anon-or-publishable-key>
+  ```
+- `.env` di Vercel tidak di-commit. Buka project di **Vercel → Settings → Environment Variables**, tambahkan `SUPABASE_URL` dan `SUPABASE_ANON_KEY` (berlaku untuk Production, Preview, dan Development sesuai kebutuhan).
+- Di **Vercel → Settings → Build & Development Settings**, atur **Build Command** menjadi:
+  ```bash
+  node scripts/generate-config.js
+  ```
+  Skrip hanya memakai modul bawaan Node (tanpa dependency), membaca environment variable Vercel (atau `.env` saat lokal), lalu menulis `config.js` berisi `window.NIHONGO_CONFIG`. `config.js` sudah masuk `.gitignore` sehingga tidak di-commit; di Vercel file itu dibuat ulang setiap deploy.
+- Setelah mengisi `.env` lokal, jalankan sekali:
+  ```bash
+  node scripts/generate-config.js
+  ```
+  lalu muat ulang halaman. Untuk lokal, cukup `python -m http.server 8123` seperti biasa.
+- Di Vercel, **Redeploy** project setelah menambah environment variable dan Build Command. Pastikan tidak ada `config.js` berisi konfigurasi lama yang ikut ter-commit.
+
+> Jika `config.js` kosong atau tidak ada, aplikasi tetap berjalan dalam mode tamu dan tombol login menampilkan panduan setup. Jangan pernah menaruh `service_role` key di `.env` frontend/Vercel.
+
+### 6. Checklist pengujian login
+
+1. Buka situs (Vercel atau `http://localhost:8123`), pastikan mode tamu (materi, kuis, XP, streak) berjalan sebelum login.
+2. Klik **Masuk dengan Google** → pilih akun → kembali ke aplikasi. Login pertama kali harus memunculkan onboarding username + avatar.
+3. Coba username tidak valid (`AB`, `ab`, `nama saya`, `user!`) dan username yang sudah dipakai akun lain — keduanya harus ditolak dengan pesan jelas. Username valid dan unik tersimpan.
+4. Refresh halaman: onboarding tidak muncul lagi; tombol profil menampilkan `@username` dan avatar. Statistik di panel profil mengikuti data lokal.
+5. Ubah username/avatar, simpan, lalu refresh untuk memastikan perubahan tersimpan.
+6. Uji RLS dari Console browser setelah login (ganti `<uuid-user-lain>` dengan UUID profil pengguna lain):
+   ```js
+   // authState.client adalah instance Supabase milik aplikasi
+   const coba = await authState.client
+     .from("profiles")
+     .update({ username: "hacked" })
+     .eq("id", "<uuid-user-lain>")
+     .select("id, username");
+   console.log(coba); // data: [] — 0 baris berubah, RLS menolak baris milik orang lain
+   ```
+   Update/insert milik orang lain tidak boleh mengubah data; `DELETE` dari client juga harus gagal/0 baris.
+7. Klik **Keluar** → kembali ke mode tamu; progres belajar lokal tetap ada. Hapus/kedaluwarsakan sesi (mis. logout dari tab lain atau token rusak) → muncul pemberitahuan sesi berakhir tanpa memblokir mode tamu.
 
 ---
 
@@ -138,6 +250,14 @@ projek_baru/
 ├── index.html                # Struktur layar, modal, toast, urutan script
 ├── style.css                 # Tema, komponen, animasi, responsif
 ├── app.js                    # Navigasi, level, render menu, materi, kuis, progres
+├── auth.js                   # Login Google, onboarding, profil, logout, statistik profil
+├── config.js                 # DIHASILKAN scripts/generate-config.js (gitignored)
+├── .env.example              # Contoh isi SUPABASE_URL & SUPABASE_ANON_KEY
+├── .gitignore / .vercelignore
+├── scripts/
+│   └── generate-config.js    # Membaca env/.env → menulis config.js (tanpa dependency)
+├── supabase/
+│   └── schema.sql            # Tabel public.profiles, constraint, RLS policy, komentar
 ├── README.md
 └── data/
     ├── core.js               # Kana, metadata 50 bab, kamus furigana
@@ -169,6 +289,8 @@ projek_baru/
 Urutan pemuatan script di `index.html` penting. Semua script memakai `defer` agar HTML selesai diparse lebih dulu:
 
 ```html
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
+<script defer src="config.js"></script>
 <script defer src="data/core.js"></script>
 <script defer src="data/materi/kana.js"></script>
 <script defer src="data/materi/bab-01-05.js"></script>
@@ -180,9 +302,10 @@ Urutan pemuatan script di `index.html` penting. Semua script memakai `defer` aga
 <script defer src="data/soal/bab-26-30.js"></script>
 <!-- ... soal N4 bab-31-35 sampai bab-46-50 ... -->
 <script defer src="app.js"></script>
+<script defer src="auth.js"></script>
 ```
 
-`data/core.js` mendefinisikan objek `materiDatabase` dan `questionsDatabase` yang kosong, metadata bab, data kana, serta kamus `furiganaReadings`. File di `data/materi/` dan `data/soal/` menambahkan entri ke objek tersebut, lalu `app.js` memakai semuanya. Script kecil di `<head>` menerapkan tema dan status furigana dari `localStorage` sebelum halaman digambar.
+`data/core.js` mendefinisikan objek `materiDatabase` dan `questionsDatabase` yang kosong, metadata bab, data kana, serta kamus `furiganaReadings`. File di `data/materi/` dan `data/soal/` menambahkan entri ke objek tersebut, lalu `app.js` memakai semuanya. `config.js` (dihasilkan dari env) mengisi `window.NIHONGO_CONFIG`; `auth.js` dimuat terakhir karena memakai helper global dari `app.js` seperti `byId`, `storageRead`, `getStreakView`, `LEVEL_CONFIG`, `openModal`, dan `showToast`. Script kecil di `<head>` menerapkan tema dan status furigana dari `localStorage` sebelum halaman digambar.
 
 ---
 
@@ -249,6 +372,10 @@ Elemen penting:
 | `result-stamp`, `result-summary`, `score-big`, `score-total`, `score-percent` | Layar hasil |
 | `result-stats`, `result-best`, `daily-reward`, `confetti-layer` | Statistik, rekor, bonus harian, konfeti |
 | `modal-root`, `modal-title`, `modal-message`, `modal-confirm` | Modal konfirmasi kustom |
+| `auth-login-btn`, `auth-login-label`, `auth-profile-btn`, `auth-profile-avatar`, `auth-profile-name` | Tombol login Google / tombol profil di topbar |
+| `auth-onboarding`, `onboarding-form`, `onboarding-username`, `onboarding-avatars` | Layar onboarding username + avatar |
+| `profile-root`, `profile-username`, `profile-avatar`, `profile-stats` | Panel profil dan statistik |
+| `profile-form`, `profile-username-input`, `profile-avatars` | Form edit profil di panel profil |
 | `toast-root` | Notifikasi ringkas |
 
 Tombol level, streak, tema, dan furigana muncul di topbar. Tombol level menampilkan level aktif dan mengganti seluruh isi aplikasi ke level lain; tombol streak membuka panel streak harian; tombol suara muncul di topbar dan arena kuis. Semuanya memakai `data-action`; tombol toggle disinkronkan lewat `aria-pressed`, sedangkan tombol streak memakai `aria-expanded`.
@@ -280,9 +407,10 @@ Kelompok komponen:
 - `.game-hud`, `.heart`, `.question-card`, `.option-btn`, `.explanation` — arena kuis.
 - `.result-*`, `.confetti` — layar hasil.
 - `.modal-*`, `.toast-*` — dialog dan notifikasi.
+- `.auth-btn`, `.auth-profile-btn`, `.auth-modal-root`, `.auth-card`, `.auth-form`, `.auth-input`, `.auth-avatars`, `.auth-avatar-option`, `.auth-stats`, `.auth-error`, `.auth-loading` — login, onboarding, panel profil, dan avatar picker.
 - `.screen`, `.is-active` — kontrol tampilan layar.
 
-Breakpoint: `980px`, `760px`, `560px`, `480px`, `360px`, plus `@media (prefers-reduced-motion: reduce)`.
+Breakpoint: `980px`, `820px` (tombol auth menyusut jadi ikon), `760px`, `560px`, `480px`, `360px`, plus `@media (prefers-reduced-motion: reduce)`.
 
 ### data/core.js
 
@@ -402,6 +530,61 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 - `Esc` saat kuis aktif membuka modal konfirmasi keluar; `Esc` saat panel streak terbuka menutup panel tersebut.
 - Jika data soal kosong, toast peringatan muncul dan pengguna kembali ke menu kuis.
 
+### auth.js
+
+Modul terpisah untuk login Google, onboarding, dan profil agar `app.js` tetap fokus pada fitur belajar. `auth.js` memakai helper global dari `app.js` dan berjalan setelahnya.
+
+**Konfigurasi & inisialisasi**
+
+- `window.NIHONGO_CONFIG` diisi oleh `config.js` (`supabaseUrl`, `supabaseAnonKey`). Jika kosong, tombol login tetap tampil tetapi mengarah ke panduan; mode tamu tidak terpengaruh.
+- `window.supabase.createClient(...)` dipanggil dengan `persistSession`, `autoRefreshToken`, `detectSessionInUrl`, dan `flowType: "pkce"`.
+- Error inisialisasi dibedakan menjadi `config` (env kosong), `library` (CDN gagal), `client` (URL/key tidak valid), dan `session` (gagal memeriksa sesi). Semuanya tidak memblokir mode tamu.
+- `onAuthStateChange` + `getSession()` menyinkronkan sesi; error OAuth di query/hash (`?error=...`) dibersihkan dari URL dan ditampilkan sebagai toast.
+
+**Alur**
+
+| Tahap | Perilaku |
+|---|---|
+| Belum login | Tombol **Masuk dengan Google** memanggil `signInWithOAuth({ provider: "google" })` dengan `redirectTo` halaman saat ini |
+| Login pertama | `loadAuthProfile()` membaca `profiles` berdasarkan `auth.uid()`. Jika tidak ada baris, layar onboarding terbuka otomatis |
+| Onboarding | Input username divalidasi regex lalu dicek ketersediaan dengan debounce ±420 ms; 16 avatar preset dapat dipilih; submit melakukan `insert` ke `profiles` |
+| Profil | Panel menampilkan avatar, `@username`, dan statistik lokal; form inline untuk `update` username/avatar; tombol **Keluar** memanggil `auth.signOut()` |
+| Error duplikat | Kode PostgreSQL `23505` atau pesan unique constraint diterjemahkan menjadi "Username sudah dipakai. Coba yang lain." |
+| Error RLS | Kode `42501` / pesan row-level security diterjemahkan menjadi pesan agar tabel dan policy SQL diperiksa |
+| Sesi kedaluwarsa | Error JWT/401 memicu `handleExpiredAuthSession()`: state direset, overlay ditutup, toast peringatan, dan pengguna kembali ke mode tamu |
+| Error jaringan | Toast/pesan gagal koneksi dengan langkah coba lagi; submit tidak menghapus input |
+
+**Statistik profil**
+
+`getAuthProfileStats()` menjumlahkan data lokal kedua level tanpa mengubah `activeLevel`:
+
+- `totalXp` = (materi dibaca valid × 15) + (total jawaban benar terbaik × 10) + bonus XP tantangan harian, untuk N5 + N4. Rumusnya disamakan dengan `getLearnerStats()` di `app.js`.
+- `chapters` = jumlah bab unik valid yang sudah dibaca dari 50 bab (N5 1–25, N4 26–50; kana tidak dihitung sebagai bab).
+- `currentStreak` dan `longestStreak` diambil dari `getStreakView()` (data global `nn_streak`).
+
+**Privasi & keamanan**
+
+- Semua query `profiles` memakai daftar kolom eksplisit `id, username, avatar_id`. `email`, `user_metadata.full_name`, dan `user_metadata.avatar_url` tidak pernah dibaca atau ditampilkan.
+- Ketersediaan username dicek dengan `select("id").eq("username", username).maybeSingle()`; jika baris ditemukan dan `id` bukan milik sendiri, username dianggap terpakai.
+- Submit tetap mengandalkan unique constraint di database; error balapan (dua pengguna menyimpan bersamaan) ditangani lewat `23505`.
+- `id` selalu diambil dari `auth.uid()` sesi, bukan input pengguna.
+
+### supabase/schema.sql dan scripts/generate-config.js
+
+**`supabase/schema.sql`** — dijalankan sekali di SQL Editor Supabase (idempoten):
+
+- Tabel `public.profiles`: `id uuid primary key references auth.users(id) on delete cascade`, `username text not null unique` dengan check `^[a-z0-9_]{3,20}$`, `avatar_id text not null default 'default'`, `created_at timestamptz not null default now()`.
+- `enable row level security`, `revoke all ... from public, anon, authenticated`, lalu grant kolom spesifik ke `authenticated`: select `(id, username, avatar_id)`, insert `(id, username, avatar_id)`, update `(username, avatar_id)` — tidak ada grant delete.
+- Policy: `profiles_select_authenticated` (select untuk authenticated, `using (true)`, hanya kolom yang di-grant yang terbaca), `profiles_insert_own` (`with check (auth.uid() = id)`), `profiles_update_own` (`using` dan `with check` `auth.uid() = id`). Tidak ada policy delete sehingga default-deny.
+- Setiap tabel, kolom, dan policy diberi komentar `comment on ...` berbahasa Indonesia.
+
+**`scripts/generate-config.js`** — skrip Node tanpa dependency eksternal:
+
+- Membaca `process.env.SUPABASE_URL` / `SUPABASE_ANON_KEY`, dengan fallback ke `.env` lokal (format `KEY=VALUE`, mendukung komentar dan tanda kutip).
+- Menolak jika `SUPABASE_ANON_KEY` terdeteksi ber-role `service_role` (decode payload JWT) agar kunci rahasia tidak pernah masuk frontend.
+- Menulis `config.js` berisi `window.NIHONGO_CONFIG = { "supabaseUrl": "...", "supabaseAnonKey": "..." };` (file ini masuk `.gitignore`). Jika env kosong, tetap menulis konfigurasi kosong agar tidak ada 404 dan mode tamu berjalan; peringatan ditampilkan di konsol.
+- Dipakai lokal dengan `node scripts/generate-config.js` dan di Vercel lewat Build Command yang sama.
+
 ---
 
 ## Aturan Kuis & Penilaian
@@ -468,6 +651,15 @@ Perilaku:
 - Progres bab dihitung dari **25 bab per level**. Tabel kana (khusus N5) punya cap sendiri dan tetap memberi XP, tetapi tidak menambah hitungan bab.
 - Reset progres hanya menghapus data level yang sedang aktif: materi dibaca, skor, riwayat lanjutkan, rekor harian, dan akumulasi XP harian, ditambah streak harian global (`nn_streak`, `nn_streak_xp`). **Pengaturan suara, tema, furigana, mode tampilan materi, dan level aktif tetap disimpan.**
 - Jika `localStorage` diblokir, aplikasi tetap berjalan untuk sesi tersebut tanpa menyimpan progres.
+
+**Penyimpanan sesi Supabase (terpisah dari progres belajar)**
+
+| Key (dibuat otomatis oleh supabase-js) | Isi |
+|---|---|
+| `sb-<project-ref>-auth-token` | Sesi Supabase (access/refresh token) agar login bertahan setelah refresh |
+| `sb-<project-ref>-auth-token-code-verifier` | Verifier PKCE sementara selama proses OAuth |
+
+Sesi login hanya dipakai untuk autentikasi; progres belajar, XP, streak, dan statistik profil tetap di key `n5-*` / `n4-*` / `nn_streak*` di atas. Menghapus sesi atau logout tidak menghapus progres belajar lokal.
 
 ---
 
@@ -632,9 +824,9 @@ Pastikan ambang XP berurutan naik.
 
 ## Catatan Teknis & Keterbatasan
 
-- **Tanpa backend**: seluruh aplikasi berjalan di browser; tidak ada API, database server, atau autentikasi.
-- **Progres lokal**: data tersimpan di `localStorage` perangkat dan bisa hilang jika data situs dibersihkan.
-- **Tanpa build tool**: tidak ada npm, bundler, atau kompilasi.
+- **Aplikasi belajar statis + auth opsional**: seluruh fitur belajar berjalan di browser tanpa login. Login Google dan penyimpanan profil opsional memakai Supabase (Auth + tabel `profiles`); tidak ada server aplikasi sendiri.
+- **Progres lokal**: data tersimpan di `localStorage` perangkat dan bisa hilang jika data situs dibersihkan. Profil akun (username + avatar) tersimpan di Supabase, tetapi statistik belajar tetap dihitung dari `localStorage` perangkat ini dan belum disinkronkan antar perangkat.
+- **Tanpa bundler**: tidak ada npm, bundler, atau kompilasi. Supabase JS dimuat dari CDN, sedangkan `config.js` dihasilkan oleh skrip Node bawaan (`scripts/generate-config.js`) dari environment variable.
 - **Furigana berbasis kamus**: teks Jepang tanpa bacaan dalam kurung memakai kamus `furiganaReadings`. Bila menambah kosakata/kanji baru, tambahkan bacaan yang sesuai agar cakupan ruby tetap penuh. Bacaan dalam kurung tetap diprioritaskan.
 - **Font eksternal**: Google Fonts dimuat via CDN; fallback sistem dipakai bila offline.
 - **Soal kana digenerate ulang** setiap sesi, sehingga huruf, urutan soal, dan posisi jawaban berubah.
