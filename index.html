@@ -44,6 +44,15 @@
                 <span class="level-btn-stamp" data-level-current>N5</span>
                 <span class="level-btn-text"><b>Level</b><small>klik ganti</small></span>
             </button>
+            <div class="streak-wrap">
+                <button type="button" class="streak-btn" id="streak-btn" data-action="toggle-streak" aria-expanded="false" aria-controls="streak-panel" aria-label="Streak 0 hari, belum aktif hari ini. Klik untuk lihat detail." title="Streak harian">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 2.5c.8 3.2-1.8 4.5-1.8 6.9 0 1.4 1 2.4 2.3 2.4 1.4 0 2.4-1.1 2.4-2.6 0-.4-.1-.8-.2-1.2 2 1.5 3.6 3.9 3.6 6.7a6.3 6.3 0 0 1-12.6 0c0-4 2.7-6.4 4.3-8.8.8-1.2 1.4-2.2 2-3.4Z"/>
+                    </svg>
+                    <span id="streak-count" class="streak-count">0</span>
+                </button>
+                <div id="streak-panel" class="streak-panel hidden" role="dialog" aria-label="Detail streak harian"></div>
+            </div>
             <button type="button" class="icon-btn theme-btn" data-action="toggle-theme" aria-pressed="false" aria-label="Aktifkan mode gelap" title="Aktifkan mode gelap">
                 <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/>
@@ -394,6 +403,7 @@
 </div>
 
 <div id="toast-root" class="toast-root" aria-live="polite"></div>
+<div id="streak-popup" class="streak-popup" role="status" aria-live="polite"></div>
 
 <!-- Urutan pemuatan penting: data dulu, terakhir logika aplikasi -->
 <script defer src="data/core.js"></script>

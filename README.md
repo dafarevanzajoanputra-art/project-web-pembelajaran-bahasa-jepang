@@ -1,6 +1,6 @@
 # Nihongo Notebook — Belajar N5 & N4
 
-Aplikasi web statis untuk belajar bahasa Jepang level N5 dan N4 dengan suasana **buku catatan washi + arcade kuis**. Isinya: tabel Hiragana/Katakana, ringkasan tata bahasa Bab 1–50, 500 soal tata bahasa (250 N5 + 250 N4), 50 kuis kanji, tantangan harian per level, furigana ruby untuk seluruh materi, tiga mode tampilan materi, mode gelap, sistem nyawa, combo, XP, dan cap belajar.
+Aplikasi web statis untuk belajar bahasa Jepang level N5 dan N4 dengan suasana **buku catatan washi + arcade kuis**. Isinya: tabel Hiragana/Katakana, ringkasan tata bahasa Bab 1–50, 500 soal tata bahasa (250 N5 + 250 N4), 50 kuis kanji, tantangan harian per level, furigana ruby untuk seluruh materi, tiga mode tampilan materi, mode gelap, sistem nyawa, combo, XP, streak harian, dan cap belajar.
 
 Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, maupun proses build. Created by **Dava Revanza Joan Putra**.
 
@@ -62,6 +62,15 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, 
 - Soal dibuat dengan seed tanggal + level, jadi set hari ini tetap sama jika diulang, tetapi berbeda pada hari berikutnya dan terpisah antar level.
 - Ambang lulus **70%**. Hadiah **500 XP** saat lulus dan **800 XP** saat sempurna; hadiah hanya bisa diklaim sekali per hari.
 
+### Streak harian
+
+- **Ikon api + angka streak** di topbar. Api menyala saat hari ini sudah aktif dan abu-abu saat belum.
+- Hari dianggap aktif jika pengguna **menyelesaikan minimal 1 sesi kuis sampai layar hasil** atau **mengumpulkan minimal 20 XP** pada hari itu.
+- Panel streak (klik ikon api) menampilkan streak saat ini, streak terpanjang, 7 hari terakhir dengan centang, dan pesan penyemangat.
+- Popup animasi **🔥 Streak N hari!** muncul saat streak bertambah.
+- Perhitungan memakai **tanggal lokal perangkat** (`getLocalDateString()`), bukan UTC. Jika melewati satu hari atau lebih, tampilan streak kembali 0 tetapi rekor terpanjang tetap tersimpan; jika jam perangkat mundur, data tidak diubah.
+- Data disimpan di `nn_streak` (maks. 60 hari aktif terakhir) dan akumulator XP harian di `nn_streak_xp`. Streak bersifat global untuk kedua level dan ikut dihapus saat reset progres.
+
 ### Tampilan & pengaturan
 
 - **Mode gelap/cerah** dengan tombol di topbar. Pilihan tema, furigana, dan mode tampilan materi disimpan, serta tema dan furigana diterapkan sebelum CSS dimuat agar tidak berkedip.
@@ -87,7 +96,7 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework, backend, 
 - **XP & level** dihitung dari materi yang dibaca, total jawaban benar terbaik, dan bonus tantangan harian.
 - Menu utama menampilkan ring progres 25 bab sesuai level aktif, level belajar, tombol **Lanjutkan**, dan kartu tantangan harian. Hero, chip statistik, dan footer ikut berubah saat level diganti.
 - **Kartu kana harian** yang bisa dibalik untuk melihat romaji dan tetap tampil di N5 maupun N4.
-- Pengaturan suara, furigana, tema, dan mode tampilan materi tersimpan di `localStorage`; reset progres hanya menghapus level yang sedang aktif.
+- Pengaturan suara, furigana, tema, dan mode tampilan materi tersimpan di `localStorage`; reset progres hanya menghapus level yang sedang aktif dan streak harian global.
 
 ### Tampilan & aksesibilitas
 
@@ -229,6 +238,7 @@ Elemen penting:
 | `prev-materi-btn`, `next-materi-btn` | Navigasi materi |
 | `quiz-search`, `quiz-tabs`, `quiz-list` | Pencarian, filter, dan daftar kuis |
 | `daily-home`, `daily-quiz` | Kartu tantangan harian di menu utama dan menu kuis |
+| `streak-btn`, `streak-count`, `streak-panel`, `streak-popup` | Tombol api + angka streak, panel detail 7 hari, dan popup kenaikan streak |
 | `kanji-search`, `kanji-tabs`, `kanji-list` | Pencarian, filter, dan daftar kuis kanji |
 | `quiz-title`, `quiz-mode-tag`, `quiz-furigana-note` | Identitas kuis aktif dan penanda furigana mati |
 | `question-number`, `lives-display`, `combo-display`, `score-display` | HUD kuis |
@@ -241,7 +251,7 @@ Elemen penting:
 | `modal-root`, `modal-title`, `modal-message`, `modal-confirm` | Modal konfirmasi kustom |
 | `toast-root` | Notifikasi ringkas |
 
-Tombol level, tema, dan furigana muncul di topbar. Tombol level menampilkan level aktif dan mengganti seluruh isi aplikasi ke level lain; tombol suara muncul di topbar dan arena kuis. Semuanya memakai `data-action` dan disinkronkan lewat `aria-pressed`.
+Tombol level, streak, tema, dan furigana muncul di topbar. Tombol level menampilkan level aktif dan mengganti seluruh isi aplikasi ke level lain; tombol streak membuka panel streak harian; tombol suara muncul di topbar dan arena kuis. Semuanya memakai `data-action`; tombol toggle disinkronkan lewat `aria-pressed`, sedangkan tombol streak memakai `aria-expanded`.
 
 ### style.css
 
@@ -261,7 +271,7 @@ Mode gelap didefinisikan lewat `:root[data-theme="dark"]` yang menimpa token war
 
 Kelompok komponen:
 
-- `.app-shell`, `.topbar`, `.brand`, `.icon-btn`, `.level-btn` — kerangka dan bilah atas.
+- `.app-shell`, `.topbar`, `.brand`, `.icon-btn`, `.level-btn`, `.streak-*` — kerangka, bilah atas, dan streak harian.
 - `.home-hero`, `.daily-kana`, `.float-kana`, `.vertical-mark` — hero dan kartu kana.
 - `.dashboard`, `.progress-card`, `.ring-*`, `.level-card`, `.continue-card` — ringkasan belajar.
 - `.mode-grid`, `.mode-card` — dua pintu masuk utama.
@@ -272,7 +282,7 @@ Kelompok komponen:
 - `.modal-*`, `.toast-*` — dialog dan notifikasi.
 - `.screen`, `.is-active` — kontrol tampilan layar.
 
-Breakpoint: `980px`, `760px`, `560px`, plus `@media (prefers-reduced-motion: reduce)`.
+Breakpoint: `980px`, `760px`, `560px`, `480px`, `360px`, plus `@media (prefers-reduced-motion: reduce)`.
 
 ### data/core.js
 
@@ -373,6 +383,7 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 | Ekstraksi kanji | `getKanjiByChapter`, `getKanjiPool`, `createKanjiQuestion`, `buildKanjiQuestions` |
 | Kuis | `startQuiz`, `buildKanaQuestions`, `showQuestion`, `checkAnswer`, `nextQuestion`, `endQuiz`, `retryQuiz`, `requestExitQuiz` |
 | Tantangan harian | `getDailyTheme`, `getDailyRecord`, `getDailyXp`, `updateDailyRecord`, `buildGrammarDailyPool`, `buildKanjiQuestionSet`, `buildDailyQuestions` |
+| Streak harian | `getLocalDateString`, `getYesterdayKey`, `getStreakData`, `saveStreakData`, `getStreakView`, `recordStreakXp`, `registerActiveDay`, `renderStreak`, `renderStreakPanel`, `toggleStreakPanel`, `closeStreakPanel`, `showStreakPopup` |
 | Pengaturan | `syncTheme`, `toggleTheme`, `syncSoundButtons`, `toggleSound` |
 | Lainnya | `playSfx`, `requestReset`, `handleGlobalKeydown`, `init`, `warmCaches` |
 
@@ -387,7 +398,8 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 - Menu materi, kuis, dan kanji dirender saat dibuka (bukan saat `init()`) agar halaman utama lebih cepat tampil.
 - Klik ganda dicegah dengan flag `answered` dan `disabled` pada tombol.
 - Kuis berakhir saat semua soal terjawab **atau** nyawa habis.
-- `Esc` saat kuis aktif membuka modal konfirmasi keluar.
+- `endQuiz()` selalu memanggil `registerActiveDay()`; pemberian XP (materi baru, kenaikan skor terbaik, hadiah harian) memanggil `recordStreakXp()` sehingga ambang 20 XP juga menyalakan hari aktif.
+- `Esc` saat kuis aktif membuka modal konfirmasi keluar; `Esc` saat panel streak terbuka menutup panel tersebut.
 - Jika data soal kosong, toast peringatan muncul dan pengguna kembali ke menu kuis.
 
 ---
@@ -447,12 +459,14 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 | `n4-daily-challenge-v2` | Rekor tantangan harian N4 dengan struktur yang sama |
 | `n5-daily-challenge-v2-total` | Akumulasi XP tantangan harian N5 untuk perhitungan level |
 | `n4-daily-challenge-v2-total` | Akumulasi XP tantangan harian N4 untuk perhitungan level |
+| `nn_streak` | Streak harian global: `{ "current": 0, "longest": 0, "lastActiveDate": null, "activeDays": [] }` (maks. 60 tanggal terakhir) |
+| `nn_streak_xp` | Akumulator XP hari ini untuk aturan hari aktif: `{ "date": "YYYY-MM-DD", "xp": 0 }` |
 
 Perilaku:
 
 - Membuka materi otomatis menandainya sudah dibaca dan memperbarui riwayat lanjutkan pada level tersebut.
 - Progres bab dihitung dari **25 bab per level**. Tabel kana (khusus N5) punya cap sendiri dan tetap memberi XP, tetapi tidak menambah hitungan bab.
-- Reset progres hanya menghapus data level yang sedang aktif: materi dibaca, skor, riwayat lanjutkan, rekor harian, dan akumulasi XP harian. **Pengaturan suara, tema, furigana, mode tampilan materi, dan level aktif tetap disimpan.**
+- Reset progres hanya menghapus data level yang sedang aktif: materi dibaca, skor, riwayat lanjutkan, rekor harian, dan akumulasi XP harian, ditambah streak harian global (`nn_streak`, `nn_streak_xp`). **Pengaturan suara, tema, furigana, mode tampilan materi, dan level aktif tetap disimpan.**
 - Jika `localStorage` diblokir, aplikasi tetap berjalan untuk sesi tersebut tanpa menyimpan progres.
 
 ---

@@ -73,6 +73,11 @@ const LEVEL_CONFIG = {
 const LEVEL_IDS = Object.keys(LEVEL_CONFIG);
 const SETTINGS_KEY = "n5-settings";
 const ACTIVE_LEVEL_KEY = "nihongo-active-level";
+const STREAK_KEY = "nn_streak";
+const STREAK_XP_KEY = "nn_streak_xp";
+const STREAK_XP_THRESHOLD = 20;
+const STREAK_ACTIVE_DAYS_LIMIT = 60;
+const STREAK_WEEKDAYS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 let activeLevel = "n5";
 const STORAGE_KEYS = {
     get read() { return LEVEL_CONFIG[activeLevel].keys.read; },
@@ -228,8 +233,17 @@ function saveSettings(settings) {
 
 const MONTH_NAMES = ["JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGU", "SEP", "OKT", "NOV", "DES"];
 
-function getTodayKey(date = new Date()) {
+function getLocalDateString(date = new Date()) {
     return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+function getTodayKey(date = new Date()) {
+    return getLocalDateString(date);
+}
+
+function getYesterdayKey(date = new Date()) {
+    const yesterday = new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1);
+    return getLocalDateString(yesterday);
 }
 
 function formatDailyDate(date = new Date()) {
@@ -304,9 +318,215 @@ function updateDailyRecord(scoreValue, total, perfect) {
         record.xpEarned = earned;
     }
 
-    if (earned) storageWrite(`${STORAGE_KEYS.daily}-total`, getDailyXp() + earned);
+    if (earned) {
+        storageWrite(`${STORAGE_KEYS.daily}-total`, getDailyXp() + earned);
+        recordStreakXp(earned);
+    }
     storageWrite(STORAGE_KEYS.daily, record);
     return { record, earned };
+}
+
+/* ---------- Streak harian ---------- */
+
+function isValidDateKey(value) {
+    return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+function getStreakData() {
+    const raw = storageRead(STREAK_KEY, null);
+    const data = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const activeDays = Array.isArray(data.activeDays)
+        ? Array.from(new Set(data.activeDays.filter(isValidDateKey))).sort().slice(-STREAK_ACTIVE_DAYS_LIMIT)
+        : [];
+    return {
+        current: Math.max(0, Math.floor(Number(data.current) || 0)),
+        longest: Math.max(0, Math.floor(Number(data.longest) || 0)),
+        lastActiveDate: isValidDateKey(data.lastActiveDate) ? data.lastActiveDate : null,
+        activeDays: activeDays
+    };
+}
+
+function saveStreakData(data) {
+    storageWrite(STREAK_KEY, {
+        current: Math.max(0, Math.floor(Number(data.current) || 0)),
+        longest: Math.max(0, Math.floor(Number(data.longest) || 0)),
+        lastActiveDate: isValidDateKey(data.lastActiveDate) ? data.lastActiveDate : null,
+        activeDays: Array.isArray(data.activeDays)
+            ? Array.from(new Set(data.activeDays.filter(isValidDateKey))).sort().slice(-STREAK_ACTIVE_DAYS_LIMIT)
+            : []
+    });
+}
+
+function getStreakView(data = getStreakData()) {
+    const today = getLocalDateString();
+    const yesterday = getYesterdayKey();
+    const future = Boolean(data.lastActiveDate && data.lastActiveDate > today);
+    const alive = data.lastActiveDate === today || data.lastActiveDate === yesterday;
+    return {
+        ...data,
+        longest: Math.max(data.longest, data.current),
+        today: today,
+        yesterday: yesterday,
+        future: future,
+        activeToday: data.lastActiveDate === today,
+        displayCurrent: future ? data.current : alive ? data.current : 0
+    };
+}
+
+function getStreakXpToday() {
+    const today = getLocalDateString();
+    const stored = storageRead(STREAK_XP_KEY, null);
+    if (!stored || typeof stored !== "object" || Array.isArray(stored) || stored.date !== today) return 0;
+    const xp = Math.floor(Number(stored.xp) || 0);
+    return xp > 0 ? xp : 0;
+}
+
+function recordStreakXp(amount) {
+    const gain = Math.max(0, Math.floor(Number(amount) || 0));
+    if (!gain) return;
+    const today = getLocalDateString();
+    const stored = storageRead(STREAK_XP_KEY, null);
+    const xp = stored && typeof stored === "object" && !Array.isArray(stored) && stored.date === today
+        ? Math.max(0, Math.floor(Number(stored.xp) || 0))
+        : 0;
+    const nextXp = xp + gain;
+    storageWrite(STREAK_XP_KEY, { date: today, xp: nextXp });
+    if (nextXp >= STREAK_XP_THRESHOLD) registerActiveDay();
+}
+
+function registerActiveDay() {
+    const today = getLocalDateString();
+    const yesterday = getYesterdayKey();
+    const data = getStreakData();
+
+    // Jam perangkat mundur: data dari "masa depan" dibiarkan utuh.
+    if (data.lastActiveDate && data.lastActiveDate > today) return false;
+    if (data.lastActiveDate === today) return false;
+
+    const previousDisplay = getStreakView(data).displayCurrent;
+    data.current = data.lastActiveDate === yesterday ? data.current + 1 : 1;
+    data.longest = Math.max(data.longest, data.current);
+    data.lastActiveDate = today;
+    if (!data.activeDays.includes(today)) data.activeDays.push(today);
+    data.activeDays = data.activeDays.filter(isValidDateKey).sort().slice(-STREAK_ACTIVE_DAYS_LIMIT);
+    saveStreakData(data);
+
+    if (data.current > previousDisplay) showStreakPopup(data.current);
+    renderStreak();
+    return true;
+}
+
+function renderStreak() {
+    const view = getStreakView();
+    const button = byId("streak-btn");
+    const count = byId("streak-count");
+    if (button) {
+        button.classList.toggle("is-lit", view.activeToday);
+        const label = view.activeToday
+            ? `Streak ${view.displayCurrent} hari, hari ini sudah aktif.`
+            : `Streak ${view.displayCurrent} hari, belum aktif hari ini.`;
+        button.setAttribute("aria-label", `${label} Klik untuk lihat detail.`);
+        button.setAttribute("title", `${label} · klik untuk detail`);
+    }
+    if (count) count.textContent = String(view.displayCurrent);
+    renderStreakPanel(view);
+}
+
+function renderStreakPanel(view = getStreakView()) {
+    const panel = byId("streak-panel");
+    if (!panel) return;
+
+    const activeDays = new Set(view.activeDays);
+    const now = new Date();
+    const dayCells = [];
+    for (let offset = 6; offset >= 0; offset--) {
+        const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
+        const key = getLocalDateString(date);
+        const active = activeDays.has(key);
+        const isToday = key === view.today;
+        dayCells.push(`
+            <span class="streak-day${active ? " is-active" : ""}${isToday ? " is-today" : ""}" title="${key}">
+                <b>${STREAK_WEEKDAYS[date.getDay()]}</b>
+                <i aria-hidden="true">${active ? "✓" : "·"}</i>
+                <small>${date.getDate()}</small>
+            </span>
+        `);
+    }
+
+    const xpToday = getStreakXpToday();
+    let message;
+    if (view.future) {
+        message = "Tanggal perangkat terdeteksi mundur. Data streak dibiarkan aman.";
+    } else if (view.activeToday) {
+        message = view.displayCurrent >= 2
+            ? `Api menyala ${view.displayCurrent} hari berturut-turut. Pertahankan sampai besok!`
+            : "Api menyala! Kembali belajar besok untuk menjaga streak.";
+    } else if (view.displayCurrent > 0) {
+        message = "Belajar hari ini untuk jaga apimu tetap menyala!";
+    } else {
+        message = "Belum ada api hari ini. Selesaikan satu kuis atau kumpulkan 20 XP untuk menyalakannya.";
+    }
+
+    let rule;
+    if (view.activeToday) {
+        rule = "Api hari ini sudah menyala.";
+    } else if (view.future) {
+        rule = "Aktivitas hari ini tidak mengubah streak sampai tanggal perangkat normal kembali.";
+    } else {
+        rule = `Hari aktif: selesaikan 1 kuis atau kumpulkan 20 XP. XP hari ini: <b>${xpToday}</b>/20.`;
+    }
+
+    panel.innerHTML = `
+        <div class="streak-panel-head">
+            <span class="streak-panel-kicker">STREAK HARIAN · 連続</span>
+            <button type="button" class="streak-panel-close" data-action="close-streak" aria-label="Tutup panel streak">×</button>
+        </div>
+        <div class="streak-numbers">
+            <div class="streak-number is-current">
+                <strong>${view.displayCurrent}</strong>
+                <span>hari saat ini</span>
+            </div>
+            <div class="streak-number">
+                <strong>${view.longest}</strong>
+                <span>streak terpanjang</span>
+            </div>
+        </div>
+        <div class="streak-week" aria-label="7 hari terakhir">${dayCells.join("")}</div>
+        <p class="streak-message">${message}</p>
+        <p class="streak-rule">${rule}</p>
+    `;
+}
+
+function toggleStreakPanel() {
+    const panel = byId("streak-panel");
+    const button = byId("streak-btn");
+    if (!panel || !button) return;
+    const willOpen = panel.classList.contains("hidden");
+    if (willOpen) renderStreakPanel();
+    panel.classList.toggle("hidden", !willOpen);
+    button.setAttribute("aria-expanded", String(willOpen));
+    playSfx("click");
+}
+
+function closeStreakPanel() {
+    const panel = byId("streak-panel");
+    const button = byId("streak-btn");
+    if (!panel || panel.classList.contains("hidden")) return;
+    panel.classList.add("hidden");
+    if (button) button.setAttribute("aria-expanded", "false");
+}
+
+let streakPopupTimer = null;
+
+function showStreakPopup(days) {
+    const popup = byId("streak-popup");
+    if (!popup) return;
+    popup.textContent = `🔥 Streak ${days} hari!`;
+    popup.classList.remove("is-visible");
+    void popup.offsetWidth;
+    popup.classList.add("is-visible");
+    window.clearTimeout(streakPopupTimer);
+    streakPopupTimer = window.setTimeout(() => popup.classList.remove("is-visible"), 3200);
 }
 
 /* ---------- Data kanji dari materi ---------- */
@@ -404,6 +624,7 @@ function markMateriRead(key) {
     if (!readList.includes(normalized)) {
         readList.push(normalized);
         storageWrite(STORAGE_KEYS.read, readList);
+        recordStreakXp(15);
     }
     storageWrite(STORAGE_KEYS.last, key === "kana" ? "kana" : Number(key));
 }
@@ -431,6 +652,9 @@ function saveBestScore(key, scoreValue, total) {
     if (currentRatio >= previousRatio) {
         scores[key] = { score: scoreValue, total: total };
         storageWrite(STORAGE_KEYS.best, scores);
+        const previousCorrect = previous ? Math.max(0, Math.min(previous.score, previous.total)) : 0;
+        const newCorrect = Math.max(0, Math.min(scoreValue, total));
+        if (newCorrect > previousCorrect) recordStreakXp((newCorrect - previousCorrect) * 10);
         return {
             isRecord: previous ? currentRatio > previousRatio : scoreValue > 0,
             previous: previous
@@ -518,6 +742,8 @@ function resetProgressData() {
     storageRemove(STORAGE_KEYS.best);
     storageRemove(STORAGE_KEYS.last);
     storageRemove(STORAGE_KEYS.daily);
+    storageRemove(STREAK_KEY);
+    storageRemove(STREAK_XP_KEY);
 }
 
 /* ============================================================
@@ -1123,6 +1349,7 @@ function renderMain() {
     renderContinueCard();
     renderModeMeta(stats);
     renderDailyChallenge("daily-home");
+    renderStreak();
     syncSoundButtons();
     syncTheme();
     syncFuriganaButtons();
@@ -2670,6 +2897,9 @@ function endQuiz() {
         best = getBestScore(key);
     }
 
+    // Setiap sesi kuis yang mencapai layar hasil dihitung sebagai hari aktif.
+    registerActiveDay();
+
     let summary = "Selesai!";
     let stamp = "復習";
     let stampClass = "";
@@ -2824,7 +3054,7 @@ function requestReset() {
     openModal({
         kicker: `RESET PROGRES ${levelLabel}`,
         title: `Hapus progres ${levelLabel}?`,
-        message: `Materi yang sudah dibaca, skor terbaik (termasuk kanji), riwayat lanjutkan, dan bonus tantangan harian level ${levelLabel} akan dihapus. Progres level lain tidak tersentuh. Pengaturan suara, tema, furigana, dan mode tampilan materi tetap disimpan. Tindakan ini tidak bisa dibatalkan.`,
+        message: `Materi yang sudah dibaca, skor terbaik (termasuk kanji), riwayat lanjutkan, dan bonus tantangan harian level ${levelLabel} akan dihapus. Streak harian ikut direset. Progres level lain tidak tersentuh. Pengaturan suara, tema, furigana, dan mode tampilan materi tetap disimpan. Tindakan ini tidak bisa dibatalkan.`,
         confirmText: "Hapus progres",
         danger: true,
         onConfirm: () => {
@@ -2853,6 +3083,7 @@ function requestReset() {
 }
 
 document.addEventListener("click", event => {
+    if (!event.target.closest(".streak-wrap")) closeStreakPanel();
     const trigger = event.target.closest("[data-action]");
     if (!trigger) return;
 
@@ -2949,6 +3180,14 @@ document.addEventListener("click", event => {
         case "toggle-level":
             toggleLevel();
             break;
+        case "toggle-streak":
+            toggleStreakPanel();
+            break;
+        case "close-streak":
+            playSfx("click");
+            closeStreakPanel();
+            byId("streak-btn")?.focus();
+            break;
         case "open-reset":
             requestReset();
             break;
@@ -2976,6 +3215,14 @@ function handleGlobalKeydown(event) {
             event.preventDefault();
             closeModal();
         }
+        return;
+    }
+
+    const streakPanel = byId("streak-panel");
+    if (streakPanel && !streakPanel.classList.contains("hidden") && event.key === "Escape") {
+        event.preventDefault();
+        closeStreakPanel();
+        byId("streak-btn")?.focus();
         return;
     }
 
