@@ -1,8 +1,8 @@
 # Nihongo Notebook — Belajar N5 & N4
 
-Aplikasi web statis untuk belajar bahasa Jepang level N5 dan N4 dengan suasana **buku catatan washi + arcade kuis**. Isinya: tabel Hiragana/Katakana, ringkasan tata bahasa Bab 1–50, 500 soal tata bahasa (250 N5 + 250 N4), 50 kuis kanji, tantangan harian per level, furigana ruby untuk seluruh materi, tiga mode tampilan materi, mode gelap, sistem nyawa, combo, XP, streak harian, dan cap belajar.
+Aplikasi web statis untuk belajar bahasa Jepang level N5 dan N4 dengan suasana **buku catatan washi + arcade kuis**. Isinya: tabel Hiragana/Katakana, ringkasan tata bahasa Bab 1–50, 500 soal tata bahasa (250 N5 + 250 N4), 50 kuis kanji, tantangan harian per level, furigana ruby untuk seluruh materi, tiga mode tampilan materi, mode gelap, sistem nyawa, combo, XP, streak harian, cap belajar, dan sinkronisasi progres ke akun Google (opsional).
 
-Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework maupun bundler. Login Google opsional memakai **Supabase** (dimuat via CDN); tanpa login, seluruh fitur belajar tetap berjalan penuh sebagai tamu. Created by **Dava Revanza Joan Putra**.
+Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework maupun bundler. Login Google dan sinkronisasi cloud opsional memakai **Supabase** (dimuat via CDN); tanpa login, seluruh fitur belajar tetap berjalan penuh sebagai tamu dan data tamu otomatis digabung ke akun saat login pertama. Created by **Dava Revanza Joan Putra**.
 
 > Cakupan: **N5 = Bab 1–25** dari *Minna no Nihongo I edisi 2*; **N4 = Bab 26–50** dari *Minna no Nihongo II edisi 2*. Tombol level di topbar mengganti seluruh isi aplikasi, dan progres kedua level disimpan terpisah. Seluruh materi ditulis ulang sebagai ringkasan belajar mandiri dan **bukan salinan buku**.
 
@@ -20,7 +20,8 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework maupun bun
   - [File materi dan soal](#file-materi-dan-soal)
   - [app.js](#appjs)
   - [auth.js](#authjs)
-  - [supabase/schema.sql dan scripts/generate-config.js](#supabaseschemasql-dan-scriptgenerate-configjs)
+  - [sync-core.js dan sync.js](#sync-corejs-dan-syncjs)
+  - [supabase/schema.sql, supabase/progress.sql, dan scripts/generate-config.js](#supabaseschemasql-supabaseprogresssql-dan-scriptgenerate-configjs)
 - [Aturan Kuis & Penilaian](#aturan-kuis--penilaian)
 - [Penyimpanan Progres](#penyimpanan-progres)
 - [Format Data](#format-data)
@@ -72,7 +73,7 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework maupun bun
 - Panel streak (klik ikon api) menampilkan streak saat ini, streak terpanjang, 7 hari terakhir dengan centang, dan pesan penyemangat.
 - Popup animasi **🔥 Streak N hari!** muncul saat streak bertambah.
 - Perhitungan memakai **tanggal lokal perangkat** (`getLocalDateString()`), bukan UTC. Jika melewati satu hari atau lebih, tampilan streak kembali 0 tetapi rekor terpanjang tetap tersimpan; jika jam perangkat mundur, data tidak diubah.
-- Data disimpan di `nn_streak` (maks. 60 hari aktif terakhir) dan akumulator XP harian di `nn_streak_xp`. Streak bersifat global untuk kedua level dan ikut dihapus saat reset progres.
+- Data disimpan di `nn_streak` (maks. 60 hari aktif terakhir) dan akumulator XP harian di `nn_streak_xp`. Streak bersifat global untuk kedua level, disinkronkan ke akun saat login, dan ikut dihapus saat reset progres.
 
 ### Login Google & profil (opsional)
 
@@ -84,11 +85,23 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework maupun bun
 - Tombol onboarding **Nanti saja** menutup layar tanpa menyimpan; tombol profil di topbar menampilkan **Lengkapi profil** dan dapat dipakai kapan saja. Onboarding tidak muncul lagi setelah profil tersimpan.
 - Tombol **Profil** di topbar menampilkan avatar dan `@username`. Panel profil berisi:
   - avatar, username, dan identitas akun (tanpa email/nama asli);
-  - statistik dasar dari data lokal perangkat: **total XP N5 + N4**, **streak saat ini**, **streak terpanjang**, dan **jumlah bab selesai dari 50 bab**;
+  - statistik dasar dari data lokal perangkat yang sudah digabung dengan cloud saat login: **total XP N5 + N4**, **streak saat ini**, **streak terpanjang**, dan **jumlah bab selesai dari 50 bab**;
   - form **edit profil** untuk mengubah username (validasi dan cek ketersediaan sama) dan avatar;
-  - tombol **Keluar** untuk logout.
+  - tombol **Keluar** yang membuka dialog pilihan: pertahankan data lokal atau hapus data lokal lalu keluar, dengan penjelasan bahwa salinan cloud tetap aman.
 - State yang ditangani: loading saat memeriksa sesi/profil/username, error jaringan dengan tombol coba lagi, serta **sesi kedaluwarsa** yang mengembalikan pengguna ke mode tamu dengan pemberitahuan.
-- Privasi: hanya `username` dan `avatar_id` yang disimpan di tabel profil dan dapat dibaca pengguna terautentikasi lain. Aplikasi tidak pernah menampilkan email atau nama asli pengguna lain. Statistik profil dihitung dari `localStorage` perangkat ini, bukan disimpan ke server.
+- Privasi: hanya `username` dan `avatar_id` yang disimpan di tabel profil dan dapat dibaca pengguna terautentikasi lain. Aplikasi tidak pernah menampilkan email atau nama asli pengguna lain. Statistik profil dihitung ulang dari data lokal yang sudah disinkronkan, bukan disimpan sebagai angka XP di server.
+
+### Sinkronisasi progres ke akun (Tahap 3)
+
+- Hanya aktif saat login. Mode tamu berjalan penuh tanpa memanggil Supabase dari modul sinkronisasi dan indikator sinkron tersembunyi.
+- Data dasar yang disinkronkan adalah snapshot JSON berversi (`v: 1`): materi dibaca, skor terbaik, materi terakhir, riwayat tantangan harian ringkas (`bestScore`, `total`, `xpEarned`, `attempts`), streak, pengaturan, dan penanda waktu (`settingsAt`, `resetAt` per level/streak, `lastMateriAt`). Level aktif (`nihongo-active-level`) dan akumulator `nn_streak_xp` sengaja tidak disinkronkan karena bersifat perangkat.
+- XP dan level selalu dihitung ulang dari data dasar hasil merge, bukan dari angka total XP yang disimpan.
+- **Aturan merge** (per level N5/N4 terpisah): materi dibaca = union; skor terbaik = rasio lebih tinggi (bila sama, skor lebih tinggi); riwayat harian digabung per tanggal dengan persentase lebih tinggi lalu skor lebih tinggi, sementara `xpEarned`/`attempts` diambil maksimum; materi terakhir memakai `lastMateriAt` terbaru (null dianggap paling lama; bila sama, pilih lokal); streak memakai `lastActiveDate` terbaru, lalu nilai lebih tinggi; `activeDays` = union, urut, 60 hari terakhir; reset dengan `resetAt` terbaru menang dan mengosongkan bagian lama; pengaturan memakai `settingsAt` terbaru.
+- **Perangkat bersama**: ID pengguna terakhir disimpan di `nn_last_user_id`. Jika pengguna sebelumnya adalah tamu (belum pernah login), data lokal langsung digabung otomatis. Jika akun berbeda dan data lokal masih berisi, muncul dialog terkunci **Gabungkan data di perangkat ini ke akun ini** atau **Mulai bersih untuk akun ini** (data cloud akun baru tidak terhapus).
+- **Saat belajar**: perubahan lokal disimpan optimistis dan dikirim dengan jeda 3 detik; saat tab disembunyikan/ditutup (`visibilitychange`/`pagehide`) perubahan yang tertunda langsung di-flush. UPDATE memakai penjaga `updated_at` yang terakhir dibaca; jika 0 baris berubah (perangkat lain menulis lebih dulu), data cloud diambil, digabung ulang, lalu dicoba lagi maksimal 3 kali. Balapan insert (`23505`) ditangani dengan fetch → merge → update.
+- **Offline/error**: data lokal tidak pernah dikorbankan. Indikator di topbar menampilkan **Tersinkron**, **Menyimpan...**, **Gagal menyimpan (akan dicoba lagi)**, atau **Offline**. Saat online kembali, antrean dikirim ulang dengan backoff eksponensial (4 detik berlipat hingga 60 detik). Sesi kedaluwarsa mengembalikan aplikasi ke mode tamu tanpa menghapus data lokal.
+- **Reset progres**: saat tamu hanya menghapus level aktif di perangkat ini (plus streak global). Saat login dialog hanya menawarkan **Reset di perangkat ini DAN di cloud** atau **Batal**, tetap hanya untuk level aktif; level lain dan pengaturan tidak tersentuh. Reset menulis `resetAt` agar data lama dari perangkat lain tidak menghidupkan kembali progres.
+- **Logout**: dialog menjelaskan data sudah aman di cloud. Pilihan **Pertahankan data lokal** mempertahankan progres untuk mode tamu; **Hapus data lokal lalu keluar** mencoba flush perubahan tertunda lebih dulu, dan bila belum berhasil tersimpan ke cloud, data lokal dipertahankan serta pengguna diberi peringatan.
 
 ### Tampilan & pengaturan
 
@@ -115,7 +128,7 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework maupun bun
 - **XP & level** dihitung dari materi yang dibaca, total jawaban benar terbaik, dan bonus tantangan harian.
 - Menu utama menampilkan ring progres 25 bab sesuai level aktif, level belajar, tombol **Lanjutkan**, dan kartu tantangan harian. Hero, chip statistik, dan footer ikut berubah saat level diganti.
 - **Kartu kana harian** yang bisa dibalik untuk melihat romaji dan tetap tampil di N5 maupun N4.
-- Pengaturan suara, furigana, tema, dan mode tampilan materi tersimpan di `localStorage`; reset progres hanya menghapus level yang sedang aktif dan streak harian global.
+- Pengaturan suara, furigana, tema, dan mode tampilan materi tersimpan di `localStorage`; reset progres hanya menghapus level yang sedang aktif dan streak harian global (saat login, reset juga menghapus salinan cloud level aktif).
 
 ### Tampilan & aksesibilitas
 
@@ -146,7 +159,7 @@ python -m http.server 8123
 
 Lalu buka `http://localhost:8123`. Untuk mengaktifkan login Google di lokal, ikuti [Setup Login Google & Supabase](#setup-login-google--supabase) setelah membuat `.env`.
 
-> Google Fonts dan pustaka Supabase dimuat dari CDN. Tanpa koneksi internet, aplikasi tetap berjalan sebagai tamu dengan font fallback sistem; login dan sinkronisasi profil memerlukan internet. `localStorage` bekerja baik pada `file://` maupun server lokal.
+> Google Fonts dan pustaka Supabase dimuat dari CDN. Tanpa koneksi internet, aplikasi tetap berjalan sebagai tamu dengan font fallback sistem; login dan sinkronisasi progres memerlukan internet (perubahan lokal tetap disimpan dan dicoba ulang saat online). `localStorage` bekerja baik pada `file://` maupun server lokal.
 
 ---
 
@@ -161,7 +174,7 @@ Tanpa langkah ini, tombol **Masuk dengan Google** tetap tampil dan mode tamu ber
    - **Project URL** — bentuknya `https://<project-ref>.supabase.co`.
    - **anon / publishable key** — kunci publik untuk browser. **Jangan pernah** memakai `service_role` key di frontend; generator konfigurasi akan menolak key bertipe `service_role`.
 
-### 2. Menjalankan skema database (`supabase/schema.sql`)
+### 2. Menjalankan skema database (`supabase/schema.sql` dan `supabase/progress.sql`)
 
 1. Di dashboard Supabase, buka **SQL Editor → New query**.
 2. Salin seluruh isi `supabase/schema.sql` dari proyek ini, tempel, lalu klik **Run**.
@@ -170,7 +183,13 @@ Tanpa langkah ini, tombol **Masuk dengan Google** tetap tampil dan mode tamu ber
    - **INSERT** hanya untuk baris dengan `id = auth.uid()`.
    - **UPDATE** hanya untuk baris milik sendiri (`using` dan `with check` `auth.uid() = id`), sehingga `id` tidak bisa dipindahkan ke pengguna lain.
    - **DELETE** tidak diizinkan dari client (tidak ada policy maupun grant delete). Baris terhapus otomatis saat akun auth dihapus (`ON DELETE CASCADE`).
-4. Opsional: buka **Table Editor → profiles** untuk memastikan tabel dan RLS aktif.
+4. Buat query baru lagi, salin seluruh isi `supabase/progress.sql`, lalu klik **Run**. Skrip ini idempoten dan membuat tabel `public.user_progress` untuk sinkronisasi progres:
+   - Kolom `user_id uuid primary key references auth.users(id) on delete cascade`, `data jsonb not null default '{}'`, `updated_at timestamptz not null default now()`.
+   - Constraint `user_progress_data_size` menolak payload lebih dari **500.000 byte** (`octet_length(data::text) <= 500000`).
+   - Trigger `BEFORE UPDATE` mengisi `updated_at = now()` dari server (waktu client tidak dipercaya).
+   - RLS aktif. Hanya role `authenticated` yang diberi grant kolom minimal: SELECT (`user_id`, `data`, `updated_at`), INSERT (`user_id`, `data`), UPDATE (`data`). Role `anon` tidak diberi akses sama sekali.
+   - Policy SELECT/INSERT/UPDATE hanya untuk baris dengan `auth.uid() = user_id`; tidak ada policy atau grant DELETE sehingga penghapusan dari client ditolak (baris ikut terhapus lewat cascade saat akun dihapus).
+5. Opsional: buka **Table Editor** untuk memastikan tabel `profiles` dan `user_progress` ada dan RLS aktif.
 
 ### 3. Mengaktifkan Google OAuth di Google Cloud & Supabase
 
@@ -239,7 +258,75 @@ Proyek memakai alur **CDN + script konfigurasi minimal** tanpa bundler:
    console.log(coba); // data: [] — 0 baris berubah, RLS menolak baris milik orang lain
    ```
    Update/insert milik orang lain tidak boleh mengubah data; `DELETE` dari client juga harus gagal/0 baris.
-7. Klik **Keluar** → kembali ke mode tamu; progres belajar lokal tetap ada. Hapus/kedaluwarsakan sesi (mis. logout dari tab lain atau token rusak) → muncul pemberitahuan sesi berakhir tanpa memblokir mode tamu.
+7. Klik **Keluar** → dialog menjelaskan salinan cloud aman dan menawarkan **Pertahankan data lokal** atau **Hapus data lokal lalu keluar**. Pilih pertahankan: kembali ke mode tamu dengan progres lokal utuh. Pilih hapus: progres lokal dibersihkan setelah perubahan tertunda berhasil disimpan ke cloud (bila gagal, data lokal dipertahankan dan muncul peringatan). Hapus/kedaluwarsakan sesi (mis. logout dari tab lain atau token rusak) → muncul pemberitahuan sesi berakhir tanpa memblokir mode tamu.
+8. Uji sinkronisasi dasar: setelah login, indikator topbar menampilkan **Menyimpan...** lalu **Tersinkron** setelah perubahan (debounce ±3 detik). Muat ulang halaman atau login di browser lain dengan akun yang sama → progres N5/N4, skor terbaik, riwayat harian, streak, dan pengaturan ikut tergabung. Pelajari materi berbeda di dua browser lalu samakan → hasilnya gabungan, bukan salinan salah satu sisi.
+
+### 7. Checklist pengujian sinkronisasi & RLS `user_progress`
+
+1. **Tamu**: tanpa login, pelajari materi/kuis lalu buka DevTools → Network. Tidak boleh ada request ke tabel `user_progress` dan indikator sinkron tidak tampil.
+2. **Gabung data tamu pertama kali login**: pelajari beberapa materi N5/N4 sebagai tamu, login, lalu cek di browser lain atau perangkat lain (akun sama) → data tamu ikut tergabung ke cloud.
+3. **Perangkat bersama**: login akun A, buka materi/kuis, keluar dengan memilih **Pertahankan data lokal**, lalu login akun B. Harus muncul dialog terkunci **Gabungkan data di perangkat ini ke akun ini** / **Mulai bersih untuk akun ini**; pilih salah satu dan pastikan pilihan itu yang dijalankan, sedangkan data cloud akun B tidak terhapus.
+4. **Konflik & offline**: aktifkan mode offline di DevTools, belajar beberapa langkah, pastikan indikator **Offline** dan data lokal tetap tersimpan. Aktifkan online kembali → status berubah menjadi menyimpan lalu tersinkron dan perubahan masuk ke cloud. Untuk uji konflik dua tab/perangkat, ubah progres hampir bersamaan lalu pastikan tidak ada data yang hilang (merge, bukan menimpa).
+5. **Reset**: login, pilih level N4, reset progres → hanya N4 (lokal + cloud) dan streak yang dihapus; N5 tetap utuh di kedua tempat. Dialog login hanya menawarkan **Reset di perangkat ini DAN di cloud** atau **Batal**.
+6. **Logout**: uji ketiga pilihan (Batal, Pertahankan data lokal, Hapus data lokal lalu keluar). Saat offline, pilih hapus → data lokal harus dipertahankan dengan peringatan bahwa perubahan belum tersimpan ke cloud. Login akun yang sama lagi → data cloud dipulihkan.
+7. **RLS & batas ukuran dari Console browser** (jalankan setelah login sebagai pengguna A; ganti `<uuid-pengguna-B>` dengan UUID pengguna lain):
+   ```js
+   // 1) Baca baris sendiri harus berhasil
+   const user = (await authState.client.auth.getUser()).data.user;
+   const own = await authState.client
+     .from("user_progress")
+     .select("user_id, data, updated_at")
+     .eq("user_id", user.id)
+     .maybeSingle();
+   console.log("baca sendiri", own);
+
+   // 2) Baca baris pengguna lain harus 0 baris / null (RLS)
+   const other = await authState.client
+     .from("user_progress")
+     .select("user_id, data")
+     .eq("user_id", "<uuid-pengguna-B>")
+     .maybeSingle();
+   console.log("baca pengguna lain (harus null)", other);
+
+   // 3) Update baris pengguna lain harus 0 baris / error RLS
+   const hack = await authState.client
+     .from("user_progress")
+     .update({ data: { v: 1 } })
+     .eq("user_id", "<uuid-pengguna-B>")
+     .select("user_id, updated_at");
+   console.log("update pengguna lain (harus ditolak/kosong)", hack);
+
+   // 4) DELETE ditolak (tidak ada grant/policy delete)
+   const del = await authState.client
+     .from("user_progress")
+     .delete()
+     .eq("user_id", user.id)
+     .select("user_id");
+   console.log("delete (harus ditolak)", del);
+
+   // 5) Payload > 500.000 byte ditolak constraint (23514)
+   const big = { v: 1, blob: "x".repeat(500001) };
+   const oversize = await authState.client
+     .from("user_progress")
+     .update({ data: big })
+     .eq("user_id", user.id)
+     .select("updated_at");
+   console.log("payload terlalu besar (harus error 23514)", oversize);
+   ```
+8. **Akses anonim**: setelah logout (tidak ada sesi), panggil REST API dengan anon key saja; harus ditolak (tidak ada grant untuk `anon`):
+   ```js
+   const anonRes = await fetch(
+     `${window.NIHONGO_CONFIG.supabaseUrl}/rest/v1/user_progress?select=user_id,data`,
+     {
+       headers: {
+         apikey: window.NIHONGO_CONFIG.supabaseAnonKey,
+         Authorization: `Bearer ${window.NIHONGO_CONFIG.supabaseAnonKey}`
+       }
+     }
+   );
+   console.log("akses anon (harus ditolak)", anonRes.status, await anonRes.text());
+   ```
+9. **Catatan verifikasi live**: pengujian RLS SQL di atas membutuhkan akun pengguna asli (atau Supabase Auth lokal) dan tidak dijalankan otomatis oleh repo ini karena tidak ada `service_role`/kredensial admin yang disimpan di proyek.
 
 ---
 
@@ -250,14 +337,18 @@ projek_baru/
 ├── index.html                # Struktur layar, modal, toast, urutan script
 ├── style.css                 # Tema, komponen, animasi, responsif
 ├── app.js                    # Navigasi, level, render menu, materi, kuis, progres
+├── sync-core.js              # Fungsi murni normalisasi, migrasi, dan merge progres
+├── sync.js                   # Sinkronisasi progres ke Supabase (khusus login)
 ├── auth.js                   # Login Google, onboarding, profil, logout, statistik profil
 ├── config.js                 # DIHASILKAN scripts/generate-config.js (gitignored)
 ├── .env.example              # Contoh isi SUPABASE_URL & SUPABASE_ANON_KEY
 ├── .gitignore / .vercelignore
 ├── scripts/
-│   └── generate-config.js    # Membaca env/.env → menulis config.js (tanpa dependency)
+│   ├── generate-config.js    # Membaca env/.env → menulis config.js (tanpa dependency)
+│   └── test-sync-core.js     # Tes Node untuk aturan merge/normalisasi sync-core.js
 ├── supabase/
-│   └── schema.sql            # Tabel public.profiles, constraint, RLS policy, komentar
+│   ├── schema.sql            # Tabel public.profiles, constraint, RLS policy, komentar
+│   └── progress.sql          # Tabel public.user_progress, trigger, RLS, hak akses
 ├── README.md
 └── data/
     ├── core.js               # Kana, metadata 50 bab, kamus furigana
@@ -291,6 +382,7 @@ Urutan pemuatan script di `index.html` penting. Semua script memakai `defer` aga
 ```html
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
+<script defer src="sync-core.js"></script>
 <script defer src="data/core.js"></script>
 <script defer src="data/materi/kana.js"></script>
 <script defer src="data/materi/bab-01-05.js"></script>
@@ -302,10 +394,11 @@ Urutan pemuatan script di `index.html` penting. Semua script memakai `defer` aga
 <script defer src="data/soal/bab-26-30.js"></script>
 <!-- ... soal N4 bab-31-35 sampai bab-46-50 ... -->
 <script defer src="app.js"></script>
+<script defer src="sync.js"></script>
 <script defer src="auth.js"></script>
 ```
 
-`data/core.js` mendefinisikan objek `materiDatabase` dan `questionsDatabase` yang kosong, metadata bab, data kana, serta kamus `furiganaReadings`. File di `data/materi/` dan `data/soal/` menambahkan entri ke objek tersebut, lalu `app.js` memakai semuanya. `config.js` (dihasilkan dari env) mengisi `window.NIHONGO_CONFIG`; `auth.js` dimuat terakhir karena memakai helper global dari `app.js` seperti `byId`, `storageRead`, `getStreakView`, `LEVEL_CONFIG`, `openModal`, dan `showToast`. Script kecil di `<head>` menerapkan tema dan status furigana dari `localStorage` sebelum halaman digambar.
+`data/core.js` mendefinisikan objek `materiDatabase` dan `questionsDatabase` yang kosong, metadata bab, data kana, serta kamus `furiganaReadings`. File di `data/materi/` dan `data/soal/` menambahkan entri ke objek tersebut, lalu `app.js` memakai semuanya. `sync-core.js` adalah modul fungsi murni yang dipakai bersama oleh `app.js`, `sync.js`, dan tes Node. `sync.js` dipasang setelah `app.js` (memakai helper `LEVEL_CONFIG`, `getSettings`, `renderMain`, dsb.) dan sebelum `auth.js` (memanggil `window.NihongoSync.handleAuthSession`). `config.js` (dihasilkan dari env) mengisi `window.NIHONGO_CONFIG`; `auth.js` dimuat terakhir karena memakai helper global dari `app.js` seperti `byId`, `storageRead`, `getStreakView`, `LEVEL_CONFIG`, `openModal`, dan `showToast`. Script kecil di `<head>` menerapkan tema dan status furigana dari `localStorage` sebelum halaman digambar.
 
 ---
 
@@ -499,10 +592,10 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 | Kelompok | Fungsi penting |
 |---|---|
 | Level | `LEVEL_CONFIG`, `getLevelConfig`, `getRangeFilters`, `getChapterRanges`, `getMateriSequence`, `getDailyThemes`, `loadActiveLevel`, `setActiveLevel`, `toggleLevel`, `renderLevelUI`, `syncLevelButtons` |
-| Penyimpanan | `storageRead/Write/Remove`, `getSettings`, `getReadMateri`, `getBestScores`, `saveBestScore` |
+| Penyimpanan | `storageRead/Write/Remove`, `getSettings`, `saveSettings`, `getReadMateri`, `getBestScores`, `saveBestScore`, `getLevelSyncMeta/saveLevelSyncMeta`, `getGlobalSyncMeta/saveGlobalSyncMeta`, `getLocalDailyChallenge`, `getDailyRecord`, `getDailyXp`, `updateDailyRecord` |
 | Statistik | `getLearnerStats`, `getReadKeys`, `countReadMateri`, `countReadChapters`, `resetProgressData` |
 | Navigasi | `showScreen`, `goHome`, `showMateriMenu`, `showQuizMenu`, `showKanjiMenu` |
-| Modal & notifikasi | `openModal`, `closeModal`, `confirmModal`, `showToast`, `launchConfetti` |
+| Modal & notifikasi | `openModal`, `closeModal`, `confirmModal`, `secondaryModal`, `showToast`, `launchConfetti` |
 | Menu utama | `getDailyKana`, `renderDailyKana`, `renderMainProgress`, `renderLevelCard`, `renderContinueCard`, `renderDailyChallenge`, `renderMain` |
 | Menu materi/kuis | `renderMateriMenu/List`, `renderQuizMenu/List`, `renderKanjiMenu/List`, `setMenuRange`, `handleSearchInput`, `clearSearch` |
 | Pembaca | `normalizeMateriContent`, `buildMateriSections`, `classifyMateriSection`, `buildReaderToc`, `showMateri`, `prevMateri`, `nextMateri`, `updateReadingProgress`, `updateReaderCta` |
@@ -510,10 +603,10 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 | Mode tampilan | `isMateriSectionVisible`, `syncReaderToc`, `syncMateriLayoutButtons`, `applyMateriLayout`, `setMateriLayout` |
 | Ekstraksi kanji | `getKanjiByChapter`, `getKanjiPool`, `createKanjiQuestion`, `buildKanjiQuestions` |
 | Kuis | `startQuiz`, `buildKanaQuestions`, `showQuestion`, `checkAnswer`, `nextQuestion`, `endQuiz`, `retryQuiz`, `requestExitQuiz` |
-| Tantangan harian | `getDailyTheme`, `getDailyRecord`, `getDailyXp`, `updateDailyRecord`, `buildGrammarDailyPool`, `buildKanjiQuestionSet`, `buildDailyQuestions` |
+| Tantangan harian | `getDailyTheme`, `getLocalDailyChallenge`, `getDailyRecord`, `getDailyXp`, `updateDailyRecord`, `buildGrammarDailyPool`, `buildKanjiQuestionSet`, `buildDailyQuestions` |
 | Streak harian | `getLocalDateString`, `getYesterdayKey`, `getStreakData`, `saveStreakData`, `getStreakView`, `recordStreakXp`, `registerActiveDay`, `renderStreak`, `renderStreakPanel`, `toggleStreakPanel`, `closeStreakPanel`, `showStreakPopup` |
 | Pengaturan | `syncTheme`, `toggleTheme`, `syncSoundButtons`, `toggleSound` |
-| Lainnya | `playSfx`, `requestReset`, `handleGlobalKeydown`, `init`, `warmCaches` |
+| Lainnya | `playSfx`, `requestReset`, `resetProgressData`, `clearAllLearningData`, `nowIsoTimestamp`, `handleGlobalKeydown`, `init`, `warmCaches` |
 
 **Catatan perilaku**
 
@@ -527,6 +620,8 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 - Klik ganda dicegah dengan flag `answered` dan `disabled` pada tombol.
 - Kuis berakhir saat semua soal terjawab **atau** nyawa habis.
 - `endQuiz()` selalu memanggil `registerActiveDay()`; pemberian XP (materi baru, kenaikan skor terbaik, hadiah harian) memanggil `recordStreakXp()` sehingga ambang 20 XP juga menyalakan hari aktif.
+- `saveSettings()`, `markMateriRead()`, `saveBestScore()`, `registerActiveDay()`, `updateDailyRecord()`, dan `resetProgressData()` memperbarui penanda waktu sinkron (`settingsAt`, `lastMateriAt`, `resetAt`, `streakResetAt`) lalu memanggil `window.NihongoSync` (`noteSettingsChanged`, `noteProgressChanged`, `onLevelReset`) bila modul sinkron sudah dimuat.
+- `requestReset()` menampilkan dialog berbeda untuk tamu dan pengguna login: tamu cukup reset perangkat level aktif, sedangkan pengguna login hanya mendapat tombol **Reset di perangkat ini DAN di cloud** + **Batal** karena reset cloud akan disinkronkan.
 - `Esc` saat kuis aktif membuka modal konfirmasi keluar; `Esc` saat panel streak terbuka menutup panel tersebut.
 - Jika data soal kosong, toast peringatan muncul dan pengguna kembali ke menu kuis.
 
@@ -548,7 +643,8 @@ Modul terpisah untuk login Google, onboarding, dan profil agar `app.js` tetap fo
 | Belum login | Tombol **Masuk dengan Google** memanggil `signInWithOAuth({ provider: "google" })` dengan `redirectTo` halaman saat ini |
 | Login pertama | `loadAuthProfile()` membaca `profiles` berdasarkan `auth.uid()`. Jika tidak ada baris, layar onboarding terbuka otomatis |
 | Onboarding | Input username divalidasi regex lalu dicek ketersediaan dengan debounce ±420 ms; 16 avatar preset dapat dipilih; submit melakukan `insert` ke `profiles` |
-| Profil | Panel menampilkan avatar, `@username`, dan statistik lokal; form inline untuk `update` username/avatar; tombol **Keluar** memanggil `auth.signOut()` |
+| Profil | Panel menampilkan avatar, `@username`, dan statistik lokal; form inline untuk `update` username/avatar; tombol **Keluar** membuka dialog konfirmasi |
+| Keluar | Dialog menjelaskan salinan cloud tetap aman: **Pertahankan data lokal** (logout biasa), **Hapus data lokal lalu keluar**, atau **Batal**. Pilihan hapus memanggil `NihongoSync.flushForLogout()` dulu; bila masih ada perubahan tertunda yang gagal disimpan, data lokal dipertahankan dan pengguna diberi peringatan |
 | Error duplikat | Kode PostgreSQL `23505` atau pesan unique constraint diterjemahkan menjadi "Username sudah dipakai. Coba yang lain." |
 | Error RLS | Kode `42501` / pesan row-level security diterjemahkan menjadi pesan agar tabel dan policy SQL diperiksa |
 | Sesi kedaluwarsa | Error JWT/401 memicu `handleExpiredAuthSession()`: state direset, overlay ditutup, toast peringatan, dan pengguna kembali ke mode tamu |
@@ -558,7 +654,7 @@ Modul terpisah untuk login Google, onboarding, dan profil agar `app.js` tetap fo
 
 `getAuthProfileStats()` menjumlahkan data lokal kedua level tanpa mengubah `activeLevel`:
 
-- `totalXp` = (materi dibaca valid × 15) + (total jawaban benar terbaik × 10) + bonus XP tantangan harian, untuk N5 + N4. Rumusnya disamakan dengan `getLearnerStats()` di `app.js`.
+- `totalXp` = (materi dibaca valid × 15) + (total jawaban benar terbaik × 10) + bonus XP tantangan harian dari riwayat ringkas (`bestScore`, `total`, `xpEarned`, `attempts`) + `legacyXp` migrasi, untuk N5 + N4. Rumusnya disamakan dengan `getLearnerStats()` di `app.js`.
 - `chapters` = jumlah bab unik valid yang sudah dibaca dari 50 bab (N5 1–25, N4 26–50; kana tidak dihitung sebagai bab).
 - `currentStreak` dan `longestStreak` diambil dari `getStreakView()` (data global `nn_streak`).
 
@@ -568,8 +664,30 @@ Modul terpisah untuk login Google, onboarding, dan profil agar `app.js` tetap fo
 - Ketersediaan username dicek dengan `select("id").eq("username", username).maybeSingle()`; jika baris ditemukan dan `id` bukan milik sendiri, username dianggap terpakai.
 - Submit tetap mengandalkan unique constraint di database; error balapan (dua pengguna menyimpan bersamaan) ditangani lewat `23505`.
 - `id` selalu diambil dari `auth.uid()` sesi, bukan input pengguna.
+- `resetAuthSessionState()` dan `handleAuthStateChange()` memberi tahu `NihongoSync.handleAuthSignedOut()` / `handleAuthSession(user)` agar timer dan sesi sinkron dihentikan atau dimulai sesuai status login.
 
-### supabase/schema.sql dan scripts/generate-config.js
+### sync-core.js dan sync.js
+
+**`sync-core.js`** — modul fungsi murni tanpa DOM/localStorage/jaringan, diekspor sebagai `NihongoSyncCore` (global browser) dan `module.exports` (Node):
+
+- `normalizeTimestamp`, `normalizeSettings`, `normalizeDailyCompact`, `normalizeDailyChallenge`, `normalizeProgressData` menormalkan dan memvalidasi snapshot JSON berversi.
+- `migrateLegacyDailyChallenge(legacyRecord, totalXp)` memigrasikan data tantangan harian lama ke riwayat ringkas (`{ history, legacyXp }`).
+- `mergeProgressData(localRaw, cloudRaw)` menjalankan seluruh aturan merge per level/streak/pengaturan; `mergeLevel` menangani union materi, skor terbaik, riwayat harian, `lastMateriAt`, dan `resetAt` terbaru; `mergeStreak` menangani `lastActiveDate` terbaru, nilai lebih tinggi, `activeDays` 60 hari terakhir, dan `resetAt`.
+- `buildLocalDailyRecord`, `getDailyThemeId`, `getDailyXpTotal`, `getDailyPercent` dipakai `app.js` dan `sync.js` agar format lokal dan cloud selalu konsisten.
+- Tes Node: `node scripts/test-sync-core.js` (12 kasus merge/normalisasi/migrasi).
+
+**`sync.js`** — modul sinkronisasi runtime yang dipasang sebagai `window.NihongoSync`:
+
+- Mode tamu: seluruh fungsi no-op saat tidak ada sesi; tidak ada panggilan Supabase, indikator status disembunyikan.
+- Snapshot lokal dibaca/ditulis lewat `readLocalSnapshot`/`writeLocalSnapshot` dengan mempertahankan key `localStorage` yang sudah ada; cloud disimpan pada `public.user_progress` (`user_id`, `data`, `updated_at`).
+- Sinkronisasi awal saat login memuat baris cloud (SELECT `data, updated_at`), menggabungkan dengan data lokal, menulis hasil merge ke lokal, lalu upload bila berbeda. Belum ada baris → INSERT; balapan duplikat `23505` → fetch → merge → update.
+- Perubahan lokal memicu debounce 3 detik; flush juga dipanggil saat `visibilitychange` (hidden) dan `pagehide`.
+- Simpan memakai UPDATE optimistis `.eq("user_id", userId).eq("updated_at", state.baseUpdatedAt).select("updated_at").maybeSingle()`. Jika 0 baris, ambil cloud, merge ulang, tulis lokal, lalu ulangi maksimal 3 kali.
+- Error jaringan/offline: status **Offline** atau **Gagal menyimpan (akan dicoba lagi)**, data lokal tidak diubah, retry backoff 4 detik berlipat hingga 60 detik dan dipercepat saat event `online`. Error sesi kedaluwarsa (kode `PGRST301`/401) memanggil `handleExpiredAuthSession()` dan berhenti ke mode tamu.
+- Perangkat bersama memakai `nn_last_user_id`: pengguna berbeda + data lokal berisi memunculkan modal terkunci; pengguna tamu sebelumnya diizinkan merge otomatis.
+- API publik: `noteProgressChanged`, `noteSettingsChanged`, `onLevelReset`, `handleAuthSession`, `handleAuthSignedOut`, `flushForLogout`, `getStatus`, plus `_readLocalSnapshot`/`_writeLocalSnapshot` untuk pengujian.
+
+### supabase/schema.sql, supabase/progress.sql, dan scripts/generate-config.js
 
 **`supabase/schema.sql`** — dijalankan sekali di SQL Editor Supabase (idempoten):
 
@@ -577,6 +695,15 @@ Modul terpisah untuk login Google, onboarding, dan profil agar `app.js` tetap fo
 - `enable row level security`, `revoke all ... from public, anon, authenticated`, lalu grant kolom spesifik ke `authenticated`: select `(id, username, avatar_id)`, insert `(id, username, avatar_id)`, update `(username, avatar_id)` — tidak ada grant delete.
 - Policy: `profiles_select_authenticated` (select untuk authenticated, `using (true)`, hanya kolom yang di-grant yang terbaca), `profiles_insert_own` (`with check (auth.uid() = id)`), `profiles_update_own` (`using` dan `with check` `auth.uid() = id`). Tidak ada policy delete sehingga default-deny.
 - Setiap tabel, kolom, dan policy diberi komentar `comment on ...` berbahasa Indonesia.
+
+**`supabase/progress.sql`** — dijalankan setelah `schema.sql`, juga idempoten:
+
+- Tabel `public.user_progress`: `user_id uuid primary key references auth.users(id) on delete cascade`, `data jsonb not null default '{}'::jsonb`, `updated_at timestamptz not null default now()`.
+- Constraint `user_progress_data_size`: `check (octet_length(data::text) <= 500000)` (sekitar 500 KB; mencegah penyalahgunaan penyimpanan).
+- Trigger `user_progress_set_updated_at` (`BEFORE UPDATE`) memanggil `public.set_user_progress_updated_at()` yang mengisi `new.updated_at = now()` dari server. Fungsi trigger di-revoke dari `public`, `anon`, dan `authenticated`.
+- RLS aktif. `revoke all` dari `public, anon, authenticated`, lalu grant minimal hanya ke `authenticated`: SELECT (`user_id, data, updated_at`), INSERT (`user_id, data`), UPDATE (`data`). Tidak ada grant DELETE.
+- Policy: `user_progress_select_own`, `user_progress_insert_own`, `user_progress_update_own` — semuanya `auth.uid() = user_id` (update memakai `using` dan `with check`). Tidak ada policy DELETE sehingga default-deny; `anon` tidak punya akses sama sekali.
+- Semua tabel, kolom, fungsi, dan policy diberi komentar bahasa Indonesia.
 
 **`scripts/generate-config.js`** — skrip Node tanpa dependency eksternal:
 
@@ -638,19 +765,76 @@ Modul terpisah untuk login Google, onboarding, dan profil agar `app.js` tetap fo
 | `n5-last-materi` | Materi N5 terakhir untuk tombol **Lanjutkan** |
 | `n4-last-materi` | Materi N4 terakhir untuk tombol **Lanjutkan** |
 | `n5-settings` | Pengaturan global: `{ "sound": true/false, "furigana": true/false, "theme": "light"/"dark", "materiLayout": "kosakata"/"bunpou"/"gabungan" }` |
-| `n5-daily-challenge-v2` | Rekor tantangan harian N5: tanggal, tema, skor terbaik, status lulus/sempurna, XP, dan jumlah percobaan |
-| `n4-daily-challenge-v2` | Rekor tantangan harian N4 dengan struktur yang sama |
-| `n5-daily-challenge-v2-total` | Akumulasi XP tantangan harian N5 untuk perhitungan level |
-| `n4-daily-challenge-v2-total` | Akumulasi XP tantangan harian N4 untuk perhitungan level |
+| `n5-daily-challenge-v2` | Rekor tantangan harian N5 hari ini (turunan dari riwayat harian): tanggal, tema, skor terbaik, status lulus/sempurna, XP, dan jumlah percobaan |
+| `n4-daily-challenge-v2` | Rekor tantangan harian N4 hari ini dengan struktur yang sama |
+| `n5-daily-challenge-history-v1` | Riwayat tantangan harian N5 ringkas: `{ "history": { "YYYY-MM-DD": { "bestScore", "total", "xpEarned", "attempts" } }, "legacyXp": 0 }` |
+| `n4-daily-challenge-history-v1` | Riwayat tantangan harian N4 ringkas dengan struktur yang sama |
+| `n5-daily-challenge-v2-total` | Total XP tantangan harian N5 (turunan jumlah `xpEarned` riwayat + `legacyXp`) untuk perhitungan level |
+| `n4-daily-challenge-v2-total` | Total XP tantangan harian N4 dengan perhitungan yang sama |
+| `n5-sync-meta-v1` | Metadata sinkron level N5: `{ "resetAt": null/ISO, "lastMateriAt": null/ISO }` |
+| `n4-sync-meta-v1` | Metadata sinkron level N4 dengan struktur yang sama |
+| `nn-sync-meta-v1` | Metadata sinkron global: `{ "settingsAt": null/ISO, "streakResetAt": null/ISO }` |
+| `nn_last_user_id` | UUID akun terakhir yang login di perangkat ini (deteksi perangkat bersama; tidak dihapus saat reset progres) |
 | `nn_streak` | Streak harian global: `{ "current": 0, "longest": 0, "lastActiveDate": null, "activeDays": [] }` (maks. 60 tanggal terakhir) |
-| `nn_streak_xp` | Akumulator XP hari ini untuk aturan hari aktif: `{ "date": "YYYY-MM-DD", "xp": 0 }` |
+| `nn_streak_xp` | Akumulator XP hari ini untuk aturan hari aktif: `{ "date": "YYYY-MM-DD", "xp": 0 }` (tidak disinkronkan) |
 
 Perilaku:
 
-- Membuka materi otomatis menandainya sudah dibaca dan memperbarui riwayat lanjutkan pada level tersebut.
+- Membuka materi otomatis menandainya sudah dibaca dan memperbarui riwayat lanjutkan pada level tersebut, sekaligus mencatat `lastMateriAt`.
 - Progres bab dihitung dari **25 bab per level**. Tabel kana (khusus N5) punya cap sendiri dan tetap memberi XP, tetapi tidak menambah hitungan bab.
-- Reset progres hanya menghapus data level yang sedang aktif: materi dibaca, skor, riwayat lanjutkan, rekor harian, dan akumulasi XP harian, ditambah streak harian global (`nn_streak`, `nn_streak_xp`). **Pengaturan suara, tema, furigana, mode tampilan materi, dan level aktif tetap disimpan.**
+- Data tantangan harian lama (`n5-daily-challenge-v2` / `n4-daily-challenge-v2` + total) dimigrasikan otomatis ke riwayat ringkas `...-history-v1` saat pertama kali dibaca, tanpa menghilangkan total XP lama (`legacyXp`).
+- Reset progres hanya memproses level yang sedang aktif: materi dibaca, skor, riwayat lanjutkan, riwayat harian, dan total XP harian level itu, ditambah streak harian global (`nn_streak`, `nn_streak_xp`). Reset juga menulis `resetAt` level dan `streakResetAt` agar data cloud/perangkat lain yang lebih lama tidak menghidupkan kembali progres. **Pengaturan suara, tema, furigana, mode tampilan materi, level aktif, dan level lain tetap disimpan.** Saat login, reset juga dikirim ke cloud untuk level aktif dan streak; saat tamu hanya berlaku lokal.
 - Jika `localStorage` diblokir, aplikasi tetap berjalan untuk sesi tersebut tanpa menyimpan progres.
+
+**Format snapshot cloud (`public.user_progress.data`, JSON berversi)**
+
+```json
+{
+  "v": 1,
+  "levels": {
+    "n5": {
+      "resetAt": null,
+      "readMateri": ["1"],
+      "bestScores": { "grammar-1": { "score": 8, "total": 10 } },
+      "lastMateri": 1,
+      "lastMateriAt": "2026-12-20T00:00:00.000Z",
+      "dailyChallenge": {
+        "history": {
+          "2026-12-20": { "bestScore": 20, "total": 25, "xpEarned": 500, "attempts": 1 }
+        },
+        "legacyXp": 0
+      }
+    },
+    "n4": {
+      "resetAt": "2026-12-23T10:10:04.093Z",
+      "readMateri": [],
+      "bestScores": {},
+      "lastMateri": null,
+      "lastMateriAt": null,
+      "dailyChallenge": { "history": {}, "legacyXp": 0 }
+    }
+  },
+  "streak": {
+    "resetAt": null,
+    "current": 1,
+    "longest": 1,
+    "lastActiveDate": "2026-12-20",
+    "activeDays": ["2026-12-20"]
+  },
+  "settings": {
+    "sound": true,
+    "furigana": true,
+    "theme": "light",
+    "materiLayout": "gabungan"
+  },
+  "settingsAt": "2026-12-19T12:00:00.000Z"
+}
+```
+
+- XP/level tidak disimpan sebagai angka utama; dihitung ulang dari data dasar setelah normalize/merge.
+- `resetAt` per level dan streak memakai waktu paling baru (newest wins); `settingsAt` juga newest wins (pengaturan dari sisi yang terakhir diubah).
+- Riwayat harian tidak dipangkas oleh aplikasi (hanya menyimpan empat field ringkas per tanggal) agar tetap di bawah batas 500.000 byte; batas tetap ditegakkan constraint database.
+- Snapshot ini bukan sumber kebenaran leaderboard; validasi ranking terpisah direncanakan pada tahap berikutnya.
 
 **Penyimpanan sesi Supabase (terpisah dari progres belajar)**
 
@@ -659,7 +843,7 @@ Perilaku:
 | `sb-<project-ref>-auth-token` | Sesi Supabase (access/refresh token) agar login bertahan setelah refresh |
 | `sb-<project-ref>-auth-token-code-verifier` | Verifier PKCE sementara selama proses OAuth |
 
-Sesi login hanya dipakai untuk autentikasi; progres belajar, XP, streak, dan statistik profil tetap di key `n5-*` / `n4-*` / `nn_streak*` di atas. Menghapus sesi atau logout tidak menghapus progres belajar lokal.
+Sesi login dipakai untuk autentikasi dan sinkronisasi progres. Menghapus sesi (mis. kedaluwarsa) tidak menghapus progres belajar lokal; saat logout pengguna memilih apakah data lokal dipertahankan atau dihapus.
 
 ---
 
@@ -824,8 +1008,11 @@ Pastikan ambang XP berurutan naik.
 
 ## Catatan Teknis & Keterbatasan
 
-- **Aplikasi belajar statis + auth opsional**: seluruh fitur belajar berjalan di browser tanpa login. Login Google dan penyimpanan profil opsional memakai Supabase (Auth + tabel `profiles`); tidak ada server aplikasi sendiri.
-- **Progres lokal**: data tersimpan di `localStorage` perangkat dan bisa hilang jika data situs dibersihkan. Profil akun (username + avatar) tersimpan di Supabase, tetapi statistik belajar tetap dihitung dari `localStorage` perangkat ini dan belum disinkronkan antar perangkat.
+- **Aplikasi belajar statis + auth dan sinkronisasi opsional**: seluruh fitur belajar berjalan di browser tanpa login. Login Google, profil, dan sinkronisasi progres opsional memakai Supabase (Auth + tabel `profiles` dan `user_progress`); tidak ada server aplikasi sendiri.
+- **Progres lokal + cloud**: tamu menyimpan progres di `localStorage` perangkat. Setelah login, data dasar progres disinkronkan ke `public.user_progress` (maks. 500.000 byte) dengan merge per level, penjaga `updated_at`, retry offline, dan backoff. Data cloud bukan sumber kebenaran leaderboard; validasi ranking direncanakan terpisah.
+- **Tidak disinkronkan**: level aktif (`nihongo-active-level`) dan akumulator `nn_streak_xp` tetap perangkat. Sesi login memakai key `sb-*` milik supabase-js.
+- **Verifikasi SQL live**: file `supabase/schema.sql` dan `supabase/progress.sql` perlu dijalankan manual di SQL Editor; repo tidak menyimpan `service_role` atau kredensial admin. Checklist pengujian RLS/batas ukuran ada di [Setup Login Google & Supabase](#setup-login-google--supabase).
+- **Tes**: aturan merge murni diuji dengan `node scripts/test-sync-core.js`; pengujian browser (Playwright) dijalankan terpisah terhadap server lokal port 8123.
 - **Tanpa bundler**: tidak ada npm, bundler, atau kompilasi. Supabase JS dimuat dari CDN, sedangkan `config.js` dihasilkan oleh skrip Node bawaan (`scripts/generate-config.js`) dari environment variable.
 - **Furigana berbasis kamus**: teks Jepang tanpa bacaan dalam kurung memakai kamus `furiganaReadings`. Bila menambah kosakata/kanji baru, tambahkan bacaan yang sesuai agar cakupan ruby tetap penuh. Bacaan dalam kurung tetap diprioritaskan.
 - **Font eksternal**: Google Fonts dimuat via CDN; fallback sistem dipakai bila offline.

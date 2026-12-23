@@ -46,6 +46,8 @@ const authState = {
     expiryNotified: false
 };
 
+let authLogoutBusy = false;
+
 const authFormState = {
     onboarding: createAuthFormState(),
     profile: createAuthFormState()
@@ -408,8 +410,7 @@ function getLevelProfileTotals(level) {
         bestCorrect += Math.max(0, Math.min(item.score, item.total));
     });
 
-    const rawDaily = Number(storageRead(`${keys.daily}-total`, 0));
-    const dailyXp = Number.isFinite(rawDaily) && rawDaily > 0 ? rawDaily : 0;
+    const dailyXp = NihongoSyncCore.getDailyXpTotal(getLocalDailyChallenge(level));
     return {
         xp: readCount * 15 + bestCorrect * 10 + dailyXp,
         chapters: chapters
@@ -792,6 +793,9 @@ async function loadAuthProfile() {
 }
 
 function resetAuthSessionState() {
+    if (typeof window !== "undefined" && window.NihongoSync && typeof window.NihongoSync.handleAuthSignedOut === "function") {
+        window.NihongoSync.handleAuthSignedOut();
+    }
     authState.session = null;
     authState.profile = null;
     authState.profileLoaded = false;
@@ -848,6 +852,9 @@ function handleAuthStateChange(event, session) {
 
     authState.session = session;
     authState.ready = true;
+    if (typeof window !== "undefined" && window.NihongoSync && typeof window.NihongoSync.handleAuthSession === "function") {
+        window.NihongoSync.handleAuthSession(nextUser);
+    }
 
     if (event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
         renderAuthArea();
@@ -929,12 +936,72 @@ async function signInWithGoogle() {
     }
 }
 
-async function signOutOfGoogle() {
+function requestSignOut() {
+    if (authState.authBusy || authLogoutBusy) return;
+    const user = authState.session && authState.session.user;
+    if (!user) {
+        signOutOfGoogle({ deleteLocal: false });
+        return;
+    }
+    openModal({
+        kicker: "KELUAR AKUN",
+        title: "Keluar dari akun?",
+        message: "Data belajarmu tetap tersimpan aman di cloud dan bisa diambil lagi saat masuk dengan akun yang sama. Pilih apakah data belajar di perangkat ini ikut dihapus atau tetap disimpan untuk mode tamu.",
+        confirmText: "Pertahankan data lokal",
+        danger: false,
+        onConfirm: () => performLogoutKeep(),
+        secondaryText: "Hapus data lokal lalu keluar",
+        secondaryDanger: true,
+        onSecondary: () => performLogoutDelete(),
+        cancelText: "Batal"
+    });
+}
+
+async function performLogoutKeep() {
+    if (authState.authBusy || authLogoutBusy) return;
+    authLogoutBusy = true;
+    try {
+        const sync = window.NihongoSync;
+        const result = sync && sync.flushForLogout ? await sync.flushForLogout() : null;
+        await signOutOfGoogle({ deleteLocal: false });
+        if (result && result.pending) {
+            showToast("Perubahan terakhir belum tersimpan ke cloud. Data tetap ada di perangkat ini.", "warn");
+        }
+    } finally {
+        authLogoutBusy = false;
+    }
+}
+
+async function performLogoutDelete() {
+    if (authState.authBusy || authLogoutBusy) return;
+    authLogoutBusy = true;
+    try {
+        let deleteLocal = true;
+        if (window.NihongoSync && typeof window.NihongoSync.flushForLogout === "function") {
+            const result = await window.NihongoSync.flushForLogout();
+            if (result && result.pending) {
+                deleteLocal = false;
+                showToast("Perubahan terakhir belum tersimpan ke cloud. Data lokal dipertahankan agar aman.", "warn");
+            }
+        }
+        await signOutOfGoogle({ deleteLocal: deleteLocal });
+    } finally {
+        authLogoutBusy = false;
+    }
+}
+
+async function signOutOfGoogle(options = {}) {
     if (authState.authBusy) return;
+    const deleteLocal = Boolean(options && options.deleteLocal);
     if (!authState.client) {
         resetAuthSessionState();
         closeAuthProfile();
         closeAuthOnboarding({ restoreFocus: false });
+        if (deleteLocal && typeof clearAllLearningData === "function") {
+            clearAllLearningData();
+            if (typeof renderMain === "function") renderMain();
+            if (typeof renderAuthProfileStats === "function") renderAuthProfileStats();
+        }
         renderAuthArea();
         focusAuthTrigger();
         showToast("Kamu keluar dari sesi lokal. Mode tamu tetap aktif.", "success");
@@ -974,9 +1041,19 @@ async function signOutOfGoogle() {
     resetAuthSessionState();
     closeAuthProfile();
     closeAuthOnboarding({ restoreFocus: false });
+    if (deleteLocal && typeof clearAllLearningData === "function") {
+        clearAllLearningData();
+        if (typeof renderMain === "function") renderMain();
+        if (typeof renderAuthProfileStats === "function") renderAuthProfileStats();
+    }
     renderAuthArea();
     focusAuthTrigger();
-    showToast("Kamu sudah keluar dari akun. Mode tamu tetap aktif.", "success");
+    showToast(
+        deleteLocal
+            ? "Kamu sudah keluar dan data lokal dihapus. Data cloud tetap aman."
+            : "Kamu sudah keluar dari akun. Mode tamu tetap aktif.",
+        "success"
+    );
     window.setTimeout(() => {
         authState.intentionalSignOut = false;
     }, 1200);
@@ -1018,7 +1095,7 @@ function handleAuthActionClick(event) {
             loadAuthProfile();
             break;
         case "auth-logout":
-            signOutOfGoogle();
+            requestSignOut();
             break;
         case "pick-auth-avatar":
             handleAuthAvatarPick(trigger);
@@ -1030,6 +1107,8 @@ function handleAuthActionClick(event) {
 
 function handleAuthKeydown(event) {
     if (event.key !== "Escape") return;
+    const appModal = byId("modal-root");
+    if (appModal && !appModal.classList.contains("hidden")) return;
     if (authState.profileOpen) {
         event.preventDefault();
         event.stopPropagation();

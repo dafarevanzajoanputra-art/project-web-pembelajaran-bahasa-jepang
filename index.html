@@ -77,6 +77,10 @@
                     <path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>
                 </svg>
             </button>
+            <span id="sync-status" class="sync-status hidden" role="status" aria-live="polite" aria-label="Status sinkronisasi" title="Status sinkronisasi" data-state="idle">
+                <span class="sync-status-dot" aria-hidden="true"></span>
+                <span id="sync-status-text" class="sync-status-text">Tersinkron</span>
+            </span>
             <div class="auth-wrap" id="auth-wrap">
                 <button type="button" class="auth-btn" id="auth-login-btn" data-action="auth-login" aria-label="Masuk dengan Google" title="Masuk dengan Google">
                     <span class="auth-btn-icon" aria-hidden="true">
@@ -414,7 +418,8 @@
         <h2 id="modal-title">Judul</h2>
         <p id="modal-message"></p>
         <div class="modal-actions">
-            <button type="button" class="btn btn-ghost" data-action="close-modal">Batal</button>
+            <button id="modal-cancel" type="button" class="btn btn-ghost" data-action="close-modal">Batal</button>
+            <button id="modal-secondary" type="button" class="btn btn-ghost hidden" data-action="secondary-modal">Pilihan lain</button>
             <button id="modal-confirm" type="button" class="btn btn-danger" data-action="confirm-modal">Ya, lanjut</button>
         </div>
     </div>
@@ -504,6 +509,7 @@
 <!-- Urutan pemuatan penting: data dulu, terakhir logika aplikasi -->
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
 <script defer src="config.js"></script>
+<script defer src="sync-core.js"></script>
 <script defer src="data/core.js"></script>
 <script defer src="data/materi/kana.js"></script>
 <script defer src="data/materi/bab-01-05.js"></script>
@@ -527,6 +533,7 @@
 <script defer src="data/soal/bab-41-45.js"></script>
 <script defer src="data/soal/bab-46-50.js"></script>
 <script defer src="app.js"></script>
+<script defer src="sync.js"></script>
 <script defer src="auth.js"></script>
 </body>
 </html>

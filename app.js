@@ -47,7 +47,9 @@ const LEVEL_CONFIG = {
             read: "n5-read-materi",
             best: "n5-best-scores",
             last: "n5-last-materi",
-            daily: "n5-daily-challenge-v2"
+            daily: "n5-daily-challenge-v2",
+            history: "n5-daily-challenge-history-v1",
+            meta: "n5-sync-meta-v1"
         }
     },
     n4: {
@@ -66,7 +68,9 @@ const LEVEL_CONFIG = {
             read: "n4-read-materi",
             best: "n4-best-scores",
             last: "n4-last-materi",
-            daily: "n4-daily-challenge-v2"
+            daily: "n4-daily-challenge-v2",
+            history: "n4-daily-challenge-history-v1",
+            meta: "n4-sync-meta-v1"
         }
     }
 };
@@ -75,6 +79,7 @@ const SETTINGS_KEY = "n5-settings";
 const ACTIVE_LEVEL_KEY = "nihongo-active-level";
 const STREAK_KEY = "nn_streak";
 const STREAK_XP_KEY = "nn_streak_xp";
+const SYNC_META_KEY = "nn-sync-meta-v1";
 const STREAK_XP_THRESHOLD = 20;
 const STREAK_ACTIVE_DAYS_LIMIT = 60;
 const STREAK_WEEKDAYS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
@@ -84,6 +89,8 @@ const STORAGE_KEYS = {
     get best() { return LEVEL_CONFIG[activeLevel].keys.best; },
     get last() { return LEVEL_CONFIG[activeLevel].keys.last; },
     get daily() { return LEVEL_CONFIG[activeLevel].keys.daily; },
+    get history() { return LEVEL_CONFIG[activeLevel].keys.history; },
+    get meta() { return LEVEL_CONFIG[activeLevel].keys.meta; },
     settings: SETTINGS_KEY
 };
 const LEVEL_UI = {
@@ -171,6 +178,9 @@ let bestCombo = 0;
 let wrongAnswers = 0;
 let answered = false;
 let modalConfirmHandler = null;
+let modalSecondaryHandler = null;
+let modalLocked = false;
+let modalCloseTimer = null;
 let lastFocusedElement = null;
 let dailyKanaCache = null;
 let kanjiByChapterCache = null;
@@ -214,6 +224,12 @@ function storageRemove(key) {
     }
 }
 
+function notifySync(method, ...args) {
+    if (typeof window === "undefined") return null;
+    const sync = window.NihongoSync;
+    return sync && typeof sync[method] === "function" ? sync[method](...args) : null;
+}
+
 function getSettings() {
     const data = storageRead(STORAGE_KEYS.settings, {});
     const safe = data && typeof data === "object" && !Array.isArray(data) ? data : {};
@@ -225,8 +241,52 @@ function getSettings() {
     };
 }
 
+function nowIsoTimestamp() {
+    return new Date().toJSON();
+}
+
+function getLevelSyncMeta(level = activeLevel) {
+    const config = LEVEL_CONFIG[level] || LEVEL_CONFIG.n5;
+    const raw = storageRead(config.keys.meta, null);
+    const source = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    return {
+        resetAt: NihongoSyncCore.normalizeTimestamp(source.resetAt),
+        lastMateriAt: NihongoSyncCore.normalizeTimestamp(source.lastMateriAt)
+    };
+}
+
+function saveLevelSyncMeta(level, meta) {
+    const config = LEVEL_CONFIG[level] || LEVEL_CONFIG.n5;
+    const source = meta && typeof meta === "object" ? meta : {};
+    const resetAt = NihongoSyncCore.normalizeTimestamp(source.resetAt);
+    const lastMateriAt = NihongoSyncCore.normalizeTimestamp(source.lastMateriAt);
+    if (resetAt || lastMateriAt) storageWrite(config.keys.meta, { resetAt: resetAt, lastMateriAt: lastMateriAt });
+    else storageRemove(config.keys.meta);
+}
+
+function getGlobalSyncMeta() {
+    const raw = storageRead(SYNC_META_KEY, null);
+    const source = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    return {
+        settingsAt: NihongoSyncCore.normalizeTimestamp(source.settingsAt),
+        streakResetAt: NihongoSyncCore.normalizeTimestamp(source.streakResetAt)
+    };
+}
+
+function saveGlobalSyncMeta(meta) {
+    const source = meta && typeof meta === "object" ? meta : {};
+    const settingsAt = NihongoSyncCore.normalizeTimestamp(source.settingsAt);
+    const streakResetAt = NihongoSyncCore.normalizeTimestamp(source.streakResetAt);
+    if (settingsAt || streakResetAt) storageWrite(SYNC_META_KEY, { settingsAt: settingsAt, streakResetAt: streakResetAt });
+    else storageRemove(SYNC_META_KEY);
+}
+
 function saveSettings(settings) {
     storageWrite(STORAGE_KEYS.settings, settings);
+    const meta = getGlobalSyncMeta();
+    meta.settingsAt = nowIsoTimestamp();
+    saveGlobalSyncMeta(meta);
+    notifySync("noteSettingsChanged");
 }
 
 /* ---------- Tantangan harian ---------- */
@@ -269,60 +329,75 @@ function getNextLevelId() {
     return activeLevel === "n5" ? "n4" : "n5";
 }
 
-function getDailyRecord() {
-    const data = storageRead(STORAGE_KEYS.daily, null);
-    if (!data || typeof data !== "object" || Array.isArray(data)) return null;
-    if (data.date !== getTodayKey()) return null;
-    return data;
+function getLocalDailyChallenge(level = activeLevel) {
+    const config = LEVEL_CONFIG[level] || LEVEL_CONFIG.n5;
+    const raw = storageRead(config.keys.history, null);
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+        return NihongoSyncCore.normalizeDailyChallenge(raw);
+    }
+    const legacyRecord = storageRead(config.keys.daily, null);
+    const storedTotal = Number(storageRead(`${config.keys.daily}-total`, 0));
+    const totalXp = Number.isFinite(storedTotal) && storedTotal >= 0 ? storedTotal : undefined;
+    return NihongoSyncCore.migrateLegacyDailyChallenge(legacyRecord, totalXp);
 }
 
-function getDailyXp() {
-    const total = Number(storageRead(`${STORAGE_KEYS.daily}-total`, 0));
-    return Number.isFinite(total) && total > 0 ? total : 0;
+function getDailyRecord() {
+    const today = getTodayKey();
+    const daily = getLocalDailyChallenge(activeLevel);
+    const compact = daily.history[today];
+    if (compact) return NihongoSyncCore.buildLocalDailyRecord(activeLevel, today, compact);
+
+    const stored = storageRead(STORAGE_KEYS.daily, null);
+    if (stored && typeof stored === "object" && !Array.isArray(stored) && stored.date === today) {
+        return stored;
+    }
+    return null;
+}
+
+function getDailyXp(level = activeLevel) {
+    return NihongoSyncCore.getDailyXpTotal(getLocalDailyChallenge(level));
 }
 
 function updateDailyRecord(scoreValue, total, perfect) {
+    const level = activeLevel;
     const date = getTodayKey();
-    const stored = storageRead(STORAGE_KEYS.daily, null);
-    const existing = stored && typeof stored === "object" && !Array.isArray(stored) && stored.date === date
-        ? stored
-        : null;
-    const theme = getDailyTheme();
-    const record = {
-        date: date,
-        theme: theme.id,
-        bestScore: Number(existing?.bestScore) || 0,
-        total: Number(existing?.total) || total,
-        percent: Number(existing?.percent) || 0,
-        passed: Boolean(existing?.passed),
-        perfect: Boolean(existing?.perfect),
-        xpEarned: Math.max(0, Number(existing?.xpEarned) || 0),
-        attempts: Math.max(0, Number(existing?.attempts) || 0)
-    };
+    const daily = getLocalDailyChallenge(level);
+    const existing = daily.history[date] || null;
+    const currentPercent = total > 0 ? Math.round((scoreValue / total) * 100) : 0;
+    const previousPercent = existing ? NihongoSyncCore.getDailyPercent(existing) : -1;
 
-    record.attempts++;
-    record.total = total;
-    const percent = total > 0 ? Math.round((scoreValue / total) * 100) : 0;
-    const passedNow = percent >= 70;
-
-    if (scoreValue > record.bestScore) {
-        record.bestScore = scoreValue;
-        record.percent = percent;
-        record.perfect = Boolean(perfect);
+    let bestScore = existing ? existing.bestScore : 0;
+    let bestTotal = existing ? existing.total : total;
+    if (!existing || currentPercent > previousPercent
+        || (currentPercent === previousPercent && scoreValue > existing.bestScore)) {
+        bestScore = scoreValue;
+        bestTotal = total;
     }
-    if (passedNow) record.passed = true;
 
+    let xpEarned = existing ? existing.xpEarned : 0;
     let earned = 0;
-    if (passedNow && record.xpEarned <= 0) {
+    if (currentPercent >= 70 && xpEarned <= 0) {
         earned = perfect ? DAILY_REWARD_PERFECT : DAILY_REWARD_PASS;
-        record.xpEarned = earned;
+        xpEarned = earned;
     }
 
-    if (earned) {
-        storageWrite(`${STORAGE_KEYS.daily}-total`, getDailyXp() + earned);
-        recordStreakXp(earned);
-    }
+    const compact = {
+        bestScore,
+        total: bestTotal,
+        xpEarned,
+        attempts: (existing ? existing.attempts : 0) + 1
+    };
+    daily.history[date] = compact;
+    storageWrite(LEVEL_CONFIG[level].keys.history, daily);
+
+    const record = NihongoSyncCore.buildLocalDailyRecord(level, date, compact);
     storageWrite(STORAGE_KEYS.daily, record);
+    const totalXp = NihongoSyncCore.getDailyXpTotal(daily);
+    if (totalXp > 0) storageWrite(`${STORAGE_KEYS.daily}-total`, totalXp);
+    else storageRemove(`${STORAGE_KEYS.daily}-total`);
+
+    if (earned) recordStreakXp(earned);
+    notifySync("noteProgressChanged");
     return { record, earned };
 }
 
@@ -410,6 +485,7 @@ function registerActiveDay() {
     if (!data.activeDays.includes(today)) data.activeDays.push(today);
     data.activeDays = data.activeDays.filter(isValidDateKey).sort().slice(-STREAK_ACTIVE_DAYS_LIMIT);
     saveStreakData(data);
+    notifySync("noteProgressChanged");
 
     if (data.current > previousDisplay) showStreakPopup(data.current);
     renderStreak();
@@ -627,6 +703,10 @@ function markMateriRead(key) {
         recordStreakXp(15);
     }
     storageWrite(STORAGE_KEYS.last, key === "kana" ? "kana" : Number(key));
+    const meta = getLevelSyncMeta(activeLevel);
+    meta.lastMateriAt = nowIsoTimestamp();
+    saveLevelSyncMeta(activeLevel, meta);
+    notifySync("noteProgressChanged");
 }
 
 function getBestScores() {
@@ -652,6 +732,7 @@ function saveBestScore(key, scoreValue, total) {
     if (currentRatio >= previousRatio) {
         scores[key] = { score: scoreValue, total: total };
         storageWrite(STORAGE_KEYS.best, scores);
+        notifySync("noteProgressChanged");
         const previousCorrect = previous ? Math.max(0, Math.min(previous.score, previous.total)) : 0;
         const newCorrect = Math.max(0, Math.min(scoreValue, total));
         if (newCorrect > previousCorrect) recordStreakXp((newCorrect - previousCorrect) * 10);
@@ -736,14 +817,41 @@ function getLearnerStats() {
     };
 }
 
-function resetProgressData() {
+function clearAllLearningData() {
+    LEVEL_IDS.forEach(level => {
+        const keys = LEVEL_CONFIG[level].keys;
+        storageRemove(`${keys.daily}-total`);
+        storageRemove(keys.read);
+        storageRemove(keys.best);
+        storageRemove(keys.last);
+        storageRemove(keys.daily);
+        storageRemove(keys.history);
+        storageRemove(keys.meta);
+    });
+    storageRemove(STREAK_KEY);
+    storageRemove(STREAK_XP_KEY);
+    storageRemove("nn_last_user_id");
+    const meta = getGlobalSyncMeta();
+    saveGlobalSyncMeta({ settingsAt: meta.settingsAt, streakResetAt: null });
+}
+
+function resetProgressData({ cloudReset = false } = {}) {
+    const level = activeLevel;
     storageRemove(`${STORAGE_KEYS.daily}-total`);
     storageRemove(STORAGE_KEYS.read);
     storageRemove(STORAGE_KEYS.best);
     storageRemove(STORAGE_KEYS.last);
     storageRemove(STORAGE_KEYS.daily);
+    storageRemove(STORAGE_KEYS.history);
     storageRemove(STREAK_KEY);
     storageRemove(STREAK_XP_KEY);
+    const now = nowIsoTimestamp();
+    const meta = getGlobalSyncMeta();
+    const levelResetAt = cloudReset ? now : getLevelSyncMeta(level).resetAt;
+    saveLevelSyncMeta(level, { resetAt: levelResetAt, lastMateriAt: null });
+    if (cloudReset) meta.streakResetAt = now;
+    saveGlobalSyncMeta(meta);
+    notifySync("onLevelReset", level, { cloudReset });
 }
 
 /* ============================================================
@@ -1038,10 +1146,27 @@ function toggleLevel() {
    MODAL, TOAST, KONFETTI
    ============================================================ */
 
-function openModal({ kicker = "KONFIRMASI", title, message, confirmText = "Ya, lanjut", danger = true, onConfirm = null }) {
+function openModal({
+    kicker = "KONFIRMASI",
+    title,
+    message,
+    confirmText = "Ya, lanjut",
+    danger = true,
+    onConfirm = null,
+    secondaryText = "",
+    secondaryDanger = false,
+    onSecondary = null,
+    cancelText = "Batal",
+    showCancel = true,
+    locked = false
+}) {
     const root = byId("modal-root");
     if (!root) return;
 
+    if (modalCloseTimer !== null) {
+        window.clearTimeout(modalCloseTimer);
+        modalCloseTimer = null;
+    }
     lastFocusedElement = document.activeElement;
     byId("modal-kicker").textContent = kicker;
     byId("modal-title").textContent = title;
@@ -1050,7 +1175,22 @@ function openModal({ kicker = "KONFIRMASI", title, message, confirmText = "Ya, l
     confirmBtn.textContent = confirmText;
     confirmBtn.classList.toggle("btn-danger", danger);
     confirmBtn.classList.toggle("btn-primary", !danger);
+    const cancelBtn = byId("modal-cancel");
+    if (cancelBtn) {
+        cancelBtn.textContent = cancelText;
+        cancelBtn.classList.toggle("hidden", !showCancel);
+    }
+    const secondaryBtn = byId("modal-secondary");
+    const hasSecondary = Boolean(secondaryText && typeof onSecondary === "function");
+    if (secondaryBtn) {
+        secondaryBtn.textContent = hasSecondary ? secondaryText : "";
+        secondaryBtn.classList.toggle("hidden", !hasSecondary);
+        secondaryBtn.classList.toggle("btn-danger", hasSecondary && secondaryDanger);
+        secondaryBtn.classList.toggle("btn-ghost", !hasSecondary || !secondaryDanger);
+    }
     modalConfirmHandler = typeof onConfirm === "function" ? onConfirm : null;
+    modalSecondaryHandler = hasSecondary ? onSecondary : null;
+    modalLocked = Boolean(locked);
 
     root.classList.remove("hidden");
     document.body.classList.add("modal-open");
@@ -1062,17 +1202,24 @@ function openModal({ kicker = "KONFIRMASI", title, message, confirmText = "Ya, l
     });
 }
 
-function closeModal() {
+function closeModal(force = false) {
     const root = byId("modal-root");
     if (!root || root.classList.contains("hidden")) return;
+    if (modalLocked && !force) return;
 
     root.classList.remove("is-open");
     document.body.classList.remove("modal-open");
     document.querySelector(".app-shell")?.removeAttribute("inert");
+    if (typeof syncAuthOverlayState === "function") syncAuthOverlayState();
     modalConfirmHandler = null;
+    modalSecondaryHandler = null;
+    modalLocked = false;
 
-    window.setTimeout(() => {
+    window.clearTimeout(modalCloseTimer);
+    modalCloseTimer = window.setTimeout(() => {
+        modalCloseTimer = null;
         root.classList.add("hidden");
+        if (typeof syncAuthOverlayState === "function") syncAuthOverlayState();
         if (lastFocusedElement && typeof lastFocusedElement.focus === "function") {
             lastFocusedElement.focus({ preventScroll: true });
         }
@@ -1082,8 +1229,15 @@ function closeModal() {
 
 function confirmModal() {
     const handler = modalConfirmHandler;
-    closeModal();
+    closeModal(true);
     if (handler) window.setTimeout(handler, 0);
+}
+
+function secondaryModal() {
+    const handler = modalSecondaryHandler;
+    if (!handler) return;
+    closeModal(true);
+    window.setTimeout(handler, 0);
 }
 
 function showToast(message, variant = "info") {
@@ -3051,34 +3205,56 @@ function reviewMateriFromResult() {
 function requestReset() {
     playSfx("click");
     const levelLabel = getLevelConfig().label;
+    const signedIn = Boolean(typeof authState !== "undefined" && authState.session && authState.session.user);
+
+    const runReset = cloudReset => {
+        resetProgressData({ cloudReset });
+        ui.materiRange = "all";
+        ui.quizRange = "all";
+        ui.kanjiRange = "all";
+        ui.materiQuery = "";
+        ui.quizQuery = "";
+        ui.kanjiQuery = "";
+        const materiSearch = byId("materi-search");
+        const quizSearch = byId("quiz-search");
+        const kanjiSearch = byId("kanji-search");
+        if (materiSearch) materiSearch.value = "";
+        if (quizSearch) quizSearch.value = "";
+        if (kanjiSearch) kanjiSearch.value = "";
+        document.querySelectorAll(".search-clear").forEach(button => button.classList.add("hidden"));
+        currentMateriKey = null;
+        currentQuestions = [];
+        lastQuiz = null;
+        renderMain();
+        if (typeof renderAuthProfileStats === "function") renderAuthProfileStats();
+        showScreen("main-menu-screen");
+        showToast(
+            cloudReset
+                ? `Progres ${levelLabel} sudah direset di perangkat ini dan cloud.`
+                : `Progres ${levelLabel} sudah direset.`,
+            "success"
+        );
+    };
+
+    if (signedIn) {
+        openModal({
+            kicker: `RESET PROGRES ${levelLabel}`,
+            title: `Hapus progres ${levelLabel} di perangkat ini dan cloud?`,
+            message: `Materi yang sudah dibaca, skor terbaik (termasuk kanji), riwayat lanjutkan, bonus tantangan harian level ${levelLabel}, dan streak harian akan dihapus dari perangkat ini DAN dari salinan cloud akunmu. Progres level lain tidak tersentuh. Pengaturan suara, tema, furigana, dan mode tampilan materi tetap disimpan. Tindakan ini tidak bisa dibatalkan.`,
+            confirmText: "Reset di perangkat ini DAN di cloud",
+            danger: true,
+            onConfirm: () => runReset(true)
+        });
+        return;
+    }
+
     openModal({
         kicker: `RESET PROGRES ${levelLabel}`,
         title: `Hapus progres ${levelLabel}?`,
         message: `Materi yang sudah dibaca, skor terbaik (termasuk kanji), riwayat lanjutkan, dan bonus tantangan harian level ${levelLabel} akan dihapus. Streak harian ikut direset. Progres level lain tidak tersentuh. Pengaturan suara, tema, furigana, dan mode tampilan materi tetap disimpan. Tindakan ini tidak bisa dibatalkan.`,
         confirmText: "Hapus progres",
         danger: true,
-        onConfirm: () => {
-            resetProgressData();
-            ui.materiRange = "all";
-            ui.quizRange = "all";
-            ui.kanjiRange = "all";
-            ui.materiQuery = "";
-            ui.quizQuery = "";
-            ui.kanjiQuery = "";
-            const materiSearch = byId("materi-search");
-            const quizSearch = byId("quiz-search");
-            const kanjiSearch = byId("kanji-search");
-            if (materiSearch) materiSearch.value = "";
-            if (quizSearch) quizSearch.value = "";
-            if (kanjiSearch) kanjiSearch.value = "";
-            document.querySelectorAll(".search-clear").forEach(button => button.classList.add("hidden"));
-            currentMateriKey = null;
-            currentQuestions = [];
-            lastQuiz = null;
-            renderMain();
-            showScreen("main-menu-screen");
-            showToast(`Progres ${levelLabel} sudah direset.`, "success");
-        }
+        onConfirm: () => runReset(false)
     });
 }
 
@@ -3196,6 +3372,9 @@ document.addEventListener("click", event => {
             break;
         case "confirm-modal":
             confirmModal();
+            break;
+        case "secondary-modal":
+            secondaryModal();
             break;
         default:
             break;
