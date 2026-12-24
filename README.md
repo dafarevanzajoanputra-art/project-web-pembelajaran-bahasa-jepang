@@ -1,6 +1,6 @@
 # Nihongo Notebook — Belajar N5 & N4
 
-Aplikasi web statis untuk belajar bahasa Jepang level N5 dan N4 dengan suasana **buku catatan washi + arcade kuis**. Isinya: tabel Hiragana/Katakana, ringkasan tata bahasa Bab 1–50, 500 soal tata bahasa (250 N5 + 250 N4), 50 kuis kanji, tantangan harian per level, furigana ruby untuk seluruh materi, tiga mode tampilan materi, mode gelap, sistem nyawa, combo, XP, streak harian, cap belajar, dan sinkronisasi progres ke akun Google (opsional).
+Aplikasi web statis untuk belajar bahasa Jepang level N5 dan N4 dengan suasana **buku catatan washi + arcade kuis**. Isinya: tabel Hiragana/Katakana, ringkasan tata bahasa Bab 1–50, 500 soal tata bahasa (250 N5 + 250 N4), 50 kuis kanji, tantangan harian per level, furigana ruby untuk seluruh materi, tiga mode tampilan materi, mode gelap, sistem nyawa, combo, XP, streak harian, cap belajar, sinkronisasi progres ke akun Google (opsional), serta **XP Peringkat, tier, dan papan peringkat top 50** (Tahap 4).
 
 Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework maupun bundler. Login Google dan sinkronisasi cloud opsional memakai **Supabase** (dimuat via CDN); tanpa login, seluruh fitur belajar tetap berjalan penuh sebagai tamu dan data tamu otomatis digabung ke akun saat login pertama. Created by **Dava Revanza Joan Putra**.
 
@@ -11,6 +11,7 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework maupun bun
 - [Fitur](#fitur)
 - [Menjalankan Aplikasi](#menjalankan-aplikasi)
 - [Setup Login Google & Supabase](#setup-login-google--supabase)
+- [XP Peringkat, Tier & Papan Peringkat (Tahap 4)](#xp-peringkat-tier--papan-peringkat-tahap-4)
 - [Struktur Proyek](#struktur-proyek)
 - [Alur Aplikasi](#alur-aplikasi)
 - [Panduan File](#panduan-file)
@@ -20,8 +21,9 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework maupun bun
   - [File materi dan soal](#file-materi-dan-soal)
   - [app.js](#appjs)
   - [auth.js](#authjs)
+  - [rank.js](#rankjs)
   - [sync-core.js dan sync.js](#sync-corejs-dan-syncjs)
-  - [supabase/schema.sql, supabase/progress.sql, dan scripts/generate-config.js](#supabaseschemasql-supabaseprogresssql-dan-scriptgenerate-configjs)
+  - [supabase/schema.sql, supabase/progress.sql, supabase/ranked-xp.sql, dan scripts/generate-config.js](#supabaseschemasql-supabaseprogresssql-supabaseranked-xpsql-dan-scriptgenerate-configjs)
 - [Aturan Kuis & Penilaian](#aturan-kuis--penilaian)
 - [Penyimpanan Progres](#penyimpanan-progres)
 - [Format Data](#format-data)
@@ -103,6 +105,26 @@ Dibuat dengan **HTML, CSS, dan JavaScript murni** — tanpa framework maupun bun
 - **Reset progres**: saat tamu hanya menghapus level aktif di perangkat ini (plus streak global). Saat login dialog hanya menawarkan **Reset di perangkat ini DAN di cloud** atau **Batal**, tetap hanya untuk level aktif; level lain dan pengaturan tidak tersentuh. Reset menulis `resetAt` agar data lama dari perangkat lain tidak menghidupkan kembali progres.
 - **Logout**: dialog menjelaskan data sudah aman di cloud. Pilihan **Pertahankan data lokal** mempertahankan progres untuk mode tamu; **Hapus data lokal lalu keluar** mencoba flush perubahan tertunda lebih dulu, dan bila belum berhasil tersimpan ke cloud, data lokal dipertahankan serta pengguna diberi peringatan.
 
+### XP Peringkat, tier & papan peringkat (Tahap 4)
+
+- **Dua jenis XP yang terpisah**:
+  - **XP Level** — dihitung lokal di perangkat dari materi dibaca, jawaban benar terbaik, dan bonus harian; tetap berjalan untuk tamu dan offline, dan menggerakkan level belajar (Pemula s.d. Legenda).
+  - **XP Peringkat** — dicatat server Supabase hanya untuk pengguna login, tidak pernah dihitung dari localStorage, dan menjadi dasar papan peringkat serta tier. Tidak ada antrean offline: bila sesi gagal dimulai atau klaim gagal karena jaringan, kuis tetap selesai dan XP Level tetap tersimpan, tetapi XP Peringkat sesi itu tidak tercatat.
+- **Sumber XP Peringkat** (semua divalidasi RPC server):
+  - Kuis tata bahasa (`source = quiz`, `ref = bab`): **10 XP per jawaban benar**, bonus **+20 XP** bila sempurna (contoh 10/10 = 120 XP).
+  - Kuis kanji (`source = kanji_quiz`, `ref = bab`): **12 XP per jawaban benar**, bonus **+20 XP** bila sempurna.
+  - Tantangan harian (`source = daily_challenge`, `ref = null`, 25 soal): **8 XP per jawaban benar**, tanpa bonus sempurna; hanya memberi XP sekali per tanggal (Asia/Jakarta) per level.
+  - Materi baru Bab 1–50 yang pertama kali dibaca: **15 XP Peringkat sekali per bab per level** (maksimal **10 klaim materi ber-XP per hari**). Kuis kana tidak memberi XP Peringkat.
+  - **Tidak ada bonus XP dari streak** dan tidak ada sumber `streak_bonus`.
+- **Batas harian**: maksimum **1.500 XP Peringkat per hari** (zona Asia/Jakarta). Jika klaim melewati sisa kuota, server hanya memberi sebagian (partial award); klaim 0 XP tidak dicatat sebagai event. Batas dan peringkat mingguan direset pukul **00.00 WIB setiap Senin** (tanpa cron job; dihitung dari `created_at`/`completed_at` UTC).
+- **Tier** (berdasarkan total XP Peringkat sepanjang waktu): **Perunggu (0)**, **Perak (500)**, **Emas (2.000)**, **Safir (6.000)**, **Berlian (15.000)**. Ambang hanya didefinisikan di server (`public.rank_tiers()`, `public.rank_tier_for_xp`); frontend tidak menyalin angka ambang. Lencana tier tampil di profil dan di samping username papan peringkat; popup animasi kecil muncul saat klaim membuat pengguna naik tier.
+- **Papan peringkat** (halaman baru, tombol ikon piala di topbar dan tombol **Papan peringkat** di hero):
+  - Tab **Minggu ini** (XP sejak Senin 00.00 WIB) dan **Sepanjang waktu**, masing-masing **top 50** pengguna dengan XP > 0; seri diurutkan siapa yang lebih dulu mencapai XP, lalu username.
+  - Baris milik sendiri ditandai; kartu **Peringkatmu** menampilkan peringkat minggu ini/sepanjang waktu, XP, tier, dan sisa XP menuju tier berikutnya dari `get_my_rank()`.
+  - Hitung mundur reset mingguan ke Senin 00.00 WIB; data dimuat ulang saat layar dibuka, setelah klaim kuis/materi, saat tab diganti, dan saat minggu berganti.
+  - Tamu melihat ajakan masuk tanpa error; pengguna tanpa username tetap bisa melihat daftar (peringkat mereka `null`) dan mendapat ajakan melengkapi profil. Email dan `user_id` tidak pernah dikirim/ditampilkan.
+- **Pesan ramah**: batas harian tercapai, klaim ganda, materi harian sudah 10, terlalu cepat (anti-cheat durasi minimal 2 detik per soal), sesi kedaluwarsa, rate limit, sesi kuis tidak ditemukan, fitur belum tersedia, atau koneksi gagal — semuanya dijelaskan tanpa membatalkan XP Level.
+
 ### Tampilan & pengaturan
 
 - **Mode gelap/cerah** dengan tombol di topbar. Pilihan tema, furigana, dan mode tampilan materi disimpan, serta tema dan furigana diterapkan sebelum CSS dimuat agar tidak berkedip.
@@ -174,7 +196,9 @@ Tanpa langkah ini, tombol **Masuk dengan Google** tetap tampil dan mode tamu ber
    - **Project URL** — bentuknya `https://<project-ref>.supabase.co`.
    - **anon / publishable key** — kunci publik untuk browser. **Jangan pernah** memakai `service_role` key di frontend; generator konfigurasi akan menolak key bertipe `service_role`.
 
-### 2. Menjalankan skema database (`supabase/schema.sql` dan `supabase/progress.sql`)
+### 2. Menjalankan skema database (`supabase/schema.sql`, `supabase/progress.sql`, `supabase/ranked-xp.sql`)
+
+> **Urutan wajib:** jalankan `supabase/schema.sql` → `supabase/progress.sql` → `supabase/ranked-xp.sql`. Ketiganya idempoten dan aman dijalankan ulang. `ranked-xp.sql` membutuhkan tabel `profiles` dari `schema.sql` serta tidak bergantung pada `progress.sql`, tetapi urutan ini menjaga seluruh skema konsisten.
 
 1. Di dashboard Supabase, buka **SQL Editor → New query**.
 2. Salin seluruh isi `supabase/schema.sql` dari proyek ini, tempel, lalu klik **Run**.
@@ -189,7 +213,12 @@ Tanpa langkah ini, tombol **Masuk dengan Google** tetap tampil dan mode tamu ber
    - Trigger `BEFORE UPDATE` mengisi `updated_at = now()` dari server (waktu client tidak dipercaya).
    - RLS aktif. Hanya role `authenticated` yang diberi grant kolom minimal: SELECT (`user_id`, `data`, `updated_at`), INSERT (`user_id`, `data`), UPDATE (`data`). Role `anon` tidak diberi akses sama sekali.
    - Policy SELECT/INSERT/UPDATE hanya untuk baris dengan `auth.uid() = user_id`; tidak ada policy atau grant DELETE sehingga penghapusan dari client ditolak (baris ikut terhapus lewat cascade saat akun dihapus).
-5. Opsional: buka **Table Editor** untuk memastikan tabel `profiles` dan `user_progress` ada dan RLS aktif.
+5. Buat query baru lagi, salin seluruh isi `supabase/ranked-xp.sql`, lalu klik **Run** (langkah terakhir dari urutan `schema.sql` → `progress.sql` → `ranked-xp.sql`). Skrip idempoten ini membuat:
+   - tabel `public.quiz_sessions` dan `public.xp_events` beserta constraint dan index;
+   - RLS aktif dengan hak `SELECT` milik sendiri saja untuk `authenticated`; tidak ada grant/policy INSERT, UPDATE, atau DELETE dari client, dan `anon` tidak punya akses;
+   - fungsi `public.rank_tiers()` sebagai satu-satunya sumber ambang tier, helper internal, serta enam RPC `SECURITY DEFINER` dengan `set search_path = ''` yang hanya boleh dieksekusi `authenticated`: `start_quiz_session`, `award_quiz_xp`, `award_material_xp`, `get_weekly_leaderboard`, `get_alltime_leaderboard`, dan `get_my_rank`.
+   - detail perilaku, daftar RPC, dan checklist pengujian ada di [XP Peringkat, Tier & Papan Peringkat (Tahap 4)](#xp-peringkat-tier--papan-peringkat-tahap-4).
+6. Opsional: buka **Table Editor** untuk memastikan tabel `profiles`, `user_progress`, `quiz_sessions`, dan `xp_events` ada dan RLS aktif.
 
 ### 3. Mengaktifkan Google OAuth di Google Cloud & Supabase
 
@@ -330,6 +359,70 @@ Proyek memakai alur **CDN + script konfigurasi minimal** tanpa bundler:
 
 ---
 
+## XP Peringkat, Tier & Papan Peringkat (Tahap 4)
+
+### Dua jenis XP
+
+| | **XP Level** | **XP Peringkat** |
+|---|---|---|
+| Sumber perhitungan | `localStorage` di perangkat (`app.js`) | Hanya server Supabase lewat RPC (`supabase/ranked-xp.sql`) |
+| Untuk tamu | Ya, penuh | Tidak (ajakan login, tanpa error) |
+| Offline | Tetap dihitung | Tidak ada antrean; kuis tetap selesai tanpa XP Peringkat |
+| Dipakai untuk | Level belajar (Pemula s.d. Legenda), statistik profil | Papan peringkat mingguan/sepanjang waktu dan tier |
+| Tersimpan di | Key lokal per level + snapshot `user_progress` | Tabel `public.xp_events` (sumber kebenaran) |
+| Reset progres | Ikut direset untuk level aktif (dan cloud) | Tidak ikut direset; riwayat XP Peringkat tetap di server |
+
+### Skema database (`supabase/ranked-xp.sql`)
+
+- **`public.quiz_sessions`**: `id uuid` (PK), `user_id uuid` (FK `auth.users` cascade), `source text` (`quiz`, `kanji_quiz`, `daily_challenge`), `level text` (`n5`, `n4`), `ref text`, `total_questions int`, `started_at timestamptz default now()`, `completed_at timestamptz` (NULL = belum diklaim). Check constraint membatasi `source`, `level`, dan `total_questions > 0`; index parsial `(user_id, started_at) where completed_at is null` untuk menghitung sesi terbuka.
+- **`public.xp_events`**: `id uuid` (PK), `user_id uuid`, `source text` (`quiz`, `kanji_quiz`, `daily_challenge`, `material_read`), `level text`, `amount int > 0`, `idempotency_key text`, `created_at timestamptz default now()`, unique `(user_id, idempotency_key)`. Index `(created_at)` dan `(user_id, created_at)` mendukung batas harian serta leaderboard. Klaim 0 XP tidak pernah dimasukkan sebagai event.
+- Kedua tabel: RLS aktif, `revoke all` dari `public`/`anon`/`authenticated`, lalu hanya `grant select` ke `authenticated`; policy SELECT memakai `auth.uid() = user_id`. Tidak ada policy/grant tulis untuk client — penulisan hanya lewat RPC `SECURITY DEFINER` yang `revoke` dari `public`/`anon`/`authenticated` lalu `grant execute` hanya ke `authenticated`. Helper internal (`rank_tiers`, `rank_tier_for_xp`, `ranked_xp_between`, `ranked_rank_between`) tidak dapat dipanggil client.
+
+### RPC publik (hanya untuk `authenticated`, semua `SECURITY DEFINER` dengan `search_path = ''`)
+
+| RPC | Parameter | Hasil / perilaku |
+|---|---|---|
+| `start_quiz_session` | `p_source text, p_level text, p_ref text, p_total_questions int` | Mengembalikan `uuid` sesi. Validasi source/level; total wajib `10` untuk `quiz`/`kanji_quiz` atau `25` untuk `daily_challenge`; `p_ref` daily dipaksa `null`; menolak bila sudah ada 5 sesi terbuka berumur ≤ 2 jam (advisory lock per pengguna). |
+| `award_quiz_xp` | `p_session_id uuid, p_correct_count int` | JSONB: `xp_diberikan`, `total_xp_hari_ini`, `batas_tercapai`, `total_xp_minggu_ini`, `sudah_diklaim`, `harian_sudah_diklaim`. Hanya sesi milik pemanggil, umur ≤ 2 jam, waktu ≥ `total_questions × 2 detik`, `0 ≤ correct ≤ total`. Rumus server: `quiz = correct×10 (+20 sempurna)`, `kanji_quiz = correct×12 (+20 sempurna)`, `daily_challenge = correct×8` tanpa bonus sempurna. Tantangan harian hanya memberi XP sekali per tanggal/level (Asia/Jakarta); klaim ulang mengembalikan 0 + `sudah_diklaim` tanpa menambah event. Batas **1.500 XP/hari** Asia/Jakarta diberi sebagian (partial) bila melewati sisa kuota; sesi tetap ditandai selesai. |
+| `award_material_xp` | `p_level text, p_bab int` | JSONB: `xp_diberikan`, `total_xp_hari_ini`, `batas_tercapai`, `total_xp_minggu_ini`, `sudah_diklaim`, `batas_materi_harian`. Bab valid `n5` 1–25 atau `n4` 26–50; memberi **15 XP** sekali per bab per level (`material:<level>:<bab>`), maksimal **10 klaim materi ber-XP per hari**. Urutan evaluasi: `sudah_diklaim` → `batas_materi_harian` → `batas_tercapai`; ikut batas harian 1.500 dan memberi sebagian bila perlu. |
+| `get_weekly_leaderboard()` | — | Top 50 XP Peringkat minggu berjalan (mulai Senin 00.00 Asia/Jakarta): `peringkat, username, avatar_id, tier, total_xp_minggu_ini`. Hanya XP > 0 dan profil ber-username; seri diurutkan XP tertinggi, lalu waktu paling awal mencapai XP, lalu username. `tier` selalu dihitung dari total sepanjang waktu. |
+| `get_alltime_leaderboard()` | — | Format sama untuk sepanjang waktu, kolom XP `total_xp_sepanjang_waktu`. |
+| `get_my_rank()` | — | `peringkat_minggu_ini`, `xp_minggu_ini`, `peringkat_sepanjang_waktu`, `xp_sepanjang_waktu`, `tier`, `tier_berikutnya`, `xp_menuju_tier_berikutnya`. Peringkat bisa `null` (belum ada XP / username belum diisi); `xp_menuju_tier_berikutnya` `null` di tier tertinggi. |
+
+- RPC tidak pernah mengembalikan email, nama asli, atau `user_id`; leaderboard hanya mengekspos `username`, `avatar_id`, `tier`, dan total XP.
+- **Tier** dihitung di server dari `public.rank_tiers()`: **Perunggu 0**, **Perak 500**, **Emas 2.000**, **Safir 6.000**, **Berlian 15.000** XP Peringkat sepanjang waktu. Frontend hanya memakai nama tier dari server dan tidak menyalin ambang.
+- Minggu dimulai Senin 00.00 **Asia/Jakarta**; reset terjadi otomatis karena query memakai rentang `created_at` (tidak ada cron/cleanup job).
+
+### Integrasi frontend (`rank.js`)
+
+- Modul terpisah `rank.js` dimuat setelah `auth.js`; `app.js` dan `auth.js` memanggil hook opsional (`NihongoRank.onScreenChange`, `onQuizStart`, `onQuizEnd`, `onMaterialRead`, `onProfileLoaded`, `onProfileRender`, `onAuthSignedOut`) dengan penjagaan bila modul/`.rpc` belum tersedia.
+- `startQuiz` memetakan `grammar → quiz` (`ref` bab), `kanji → kanji_quiz` (`ref` bab), `daily → daily_challenge` (`ref` null, 25 soal). `endQuiz` memanggil `award_quiz_xp` dan menampilkan `+N XP Peringkat` **hanya dari respons server**; kuis kana tidak memanggil RPC dan hanya menampilkan catatan bahwa kana tidak memberi XP Peringkat.
+- Membaca materi baru (bukan kana) memanggil `award_material_xp` hanya jika belum pernah dibaca di perangkat; toast menampilkan XP, klaim ganda, batas 10 materi/hari, batas 1.500/hari, atau info offline.
+- Papan peringkat: tab **Minggu ini** / **Sepanjang waktu**, hitung mundur ke Senin 00.00 WIB (memuat ulang saat minggu berganti), top 50, sorotan baris sendiri, kartu **Peringkatmu**, status loading/error/retry, empty state ramah, dan ajakan login untuk tamu tanpa error.
+- Profil: lencana tier dan ringkasan XP Peringkat di `#profile-rank` (terpisah dari empat kartu statistik lokal yang sudah ada). `nn_rank_tier_v1` menyimpan tier terakhir per pengguna hanya untuk memicu popup **Naik tier** saat klaim membuat tier meningkat; key ini tidak dihapus oleh reset progres maupun logout.
+- Pesan error dipetakan ke bahasa Indonesia: batas harian, klaim ganda, materi sudah diklaim/batas harian, klaim terlalu cepat (`RANKED_TOO_FAST`), rate limit, sesi login kedaluwarsa (`handleExpiredAuthSession`), sesi kuis kedaluwarsa/tidak ditemukan, fitur belum tersedia (`PGRST202`), dan gangguan jaringan.
+
+### Keterbatasan anti-curang (wajib diketahui)
+
+Server memvalidasi kepemilikan sesi, umur sesi, waktu pengerjaan minimum, rentang jumlah benar, rumus XP, idempotensi, serta batas harian/materi. Namun **jumlah jawaban benar tetap dilaporkan oleh browser** — soal dan kunci jawaban berada di kode frontend, sehingga server tidak dapat membuktikan bahwa jawaban dipilih dengan jujur. Sistem ini mempersempit peluang penyalahgunaan (klaim ganda, spam sesi, klaim instan, dan panen XP materi), tetapi **bukan jaminan anti-cheat mutlak**. Validasi penuh memerlukan bank soal dan penilaian di server (di luar cakupan Tahap 4).
+
+### Checklist verifikasi manual (Tahap 4)
+
+1. **SQL**: jalankan `supabase/schema.sql` → `supabase/progress.sql` → `supabase/ranked-xp.sql` di SQL Editor tanpa error (ulangi sekali lagi untuk memastikan idempoten). Pastikan tabel `quiz_sessions` dan `xp_events` ada, RLS aktif, dan hanya enam RPC publik yang dapat dieksekusi `authenticated`.
+2. **Tamu**: buka aplikasi tanpa login → tombol piala/hero **Papan peringkat** menampilkan ajakan login tanpa error; tidak ada request RPC; selesaikan kuis dan baca materi → XP Level tetap bertambah, tidak ada error/XP Peringkat.
+3. **Kuis login**: login akun A, selesaikan kuis tata bahasa → layar hasil menampilkan `+N XP Peringkat` sesuai `10×benar (+20 jika sempurna)` dan batas 1.500; cek baris `xp_events` dan `quiz_sessions.completed_at` terisi. Ulangi klaim sesi yang sama (mis. lewat Console `authState.client.rpc("award_quiz_xp", {...})`) → `xp_diberikan: 0`, `sudah_diklaim: true`.
+4. **Anti-cheat & error**: selesaikan kuis terlalu cepat (< 2 detik/soal) → pesan terlalu cepat dan XP Level tetap ada; panggil `award_quiz_xp` dengan `p_correct_count` negatif/> total → error validasi; sesi > 2 jam → `RANKED_SESSION_EXPIRED`; buka banyak kuis tanpa menyelesaikan (≥ 5 sesi terbuka) → `RANKED_TOO_MANY_OPEN`.
+5. **Tantangan harian & kanji**: selesaikan tantangan harian → XP `8×benar`; ulangi di hari/level yang sama → `harian_sudah_diklaim: true`, 0 XP; ganti level tetap boleh klaim terpisah. Kuis kanji → `12×benar (+20 jika sempurna)`. Kuis kana → catatan non-peringkat tanpa RPC.
+6. **Materi**: login lalu buka bab baru pertama kali → toast `+15 XP Peringkat`; buka ulang bab itu → tidak ada klaim baru (`sudah_diklaim`); buka 11 bab baru dalam sehari → klaim ke-11 mendapat batas 10 materi/hari; membuka materi kana tidak memanggil RPC.
+7. **Batas harian 1.500**: capai total mendekati 1.500 (bisa dengan beberapa sesi kuis atau fixture SQL di akun uji), lalu klaim berikutnya → hanya sisa kuota yang diberikan (`xp_diberikan` parsial) dan pesan batas harian muncul; setelah 00.00 WIB kuota pulih.
+8. **Leaderboard**: dengan dua akun ber-username, selesaikan kuis di akun A dan B → tab **Minggu ini** dan **Sepanjang waktu** menampilkan top 50 terurut, baris sendiri tersorot, lencana tier sesuai total sepanjang waktu, kartu **Peringkatmu** menampilkan peringkat/XP/sisa menuju tier berikutnya, dan hitung mundur menuju Senin 00.00 WIB. Akun tanpa username tidak muncul di daftar (peringkatnya `null` + ajakan melengkapi profil).
+9. **Tier & profil**: capai ambang 500 XP → popup **Naik tier** muncul dan profil menampilkan lencana **Perak**; verifikasi ambang 2.000 (Emas), 6.000 (Safir), 15.000 (Berlian) di `rank_tiers()`. Empat kartu statistik profil lokal dan teks tanpa email/nama asli tetap seperti Tahap 3.
+10. **Offline/sesi**: aktifkan offline lalu selesaikan kuis sebagai pengguna login → kuis selesai, XP Level tersimpan, muncul catatan XP Peringkat tidak tercatat (tanpa antrean); kedaluwarsakan sesi → muncul pesan sesi berakhir, mode tamu kembali, dan reset/logout tidak menghapus XP Peringkat maupun key tier.
+11. **RLS & privasi**: dari Console browser sebagai pengguna login, `.from("xp_events").select("*")` hanya mengembalikan baris milik sendiri; INSERT/UPDATE/DELETE langsung ditolak; request tanpa sesi (`anon`) ditolak; panggilan RPC tidak pernah memuat email/nama asli/`user_id` pengguna lain.
+12. **Reset progres**: reset level aktif sebagai pengguna login → progres lokal+cloud level itu terhapus, tetapi leaderboard, tier, dan XP Peringkat di server tetap ada.
+
+---
+
 ## Struktur Proyek
 
 ```text
@@ -340,6 +433,7 @@ projek_baru/
 ├── sync-core.js              # Fungsi murni normalisasi, migrasi, dan merge progres
 ├── sync.js                   # Sinkronisasi progres ke Supabase (khusus login)
 ├── auth.js                   # Login Google, onboarding, profil, logout, statistik profil
+├── rank.js                   # XP Peringkat: papan peringkat, kartu peringkat, lencana tier, klaim kuis/materi
 ├── config.js                 # DIHASILKAN scripts/generate-config.js (gitignored)
 ├── .env.example              # Contoh isi SUPABASE_URL & SUPABASE_ANON_KEY
 ├── .gitignore / .vercelignore
@@ -348,7 +442,8 @@ projek_baru/
 │   └── test-sync-core.js     # Tes Node untuk aturan merge/normalisasi sync-core.js
 ├── supabase/
 │   ├── schema.sql            # Tabel public.profiles, constraint, RLS policy, komentar
-│   └── progress.sql          # Tabel public.user_progress, trigger, RLS, hak akses
+│   ├── progress.sql          # Tabel public.user_progress, trigger, RLS, hak akses
+│   └── ranked-xp.sql         # Tabel quiz_sessions/xp_events, tier, RPC XP Peringkat & leaderboard
 ├── README.md
 └── data/
     ├── core.js               # Kana, metadata 50 bab, kamus furigana
@@ -396,9 +491,10 @@ Urutan pemuatan script di `index.html` penting. Semua script memakai `defer` aga
 <script defer src="app.js"></script>
 <script defer src="sync.js"></script>
 <script defer src="auth.js"></script>
+<script defer src="rank.js"></script>
 ```
 
-`data/core.js` mendefinisikan objek `materiDatabase` dan `questionsDatabase` yang kosong, metadata bab, data kana, serta kamus `furiganaReadings`. File di `data/materi/` dan `data/soal/` menambahkan entri ke objek tersebut, lalu `app.js` memakai semuanya. `sync-core.js` adalah modul fungsi murni yang dipakai bersama oleh `app.js`, `sync.js`, dan tes Node. `sync.js` dipasang setelah `app.js` (memakai helper `LEVEL_CONFIG`, `getSettings`, `renderMain`, dsb.) dan sebelum `auth.js` (memanggil `window.NihongoSync.handleAuthSession`). `config.js` (dihasilkan dari env) mengisi `window.NIHONGO_CONFIG`; `auth.js` dimuat terakhir karena memakai helper global dari `app.js` seperti `byId`, `storageRead`, `getStreakView`, `LEVEL_CONFIG`, `openModal`, dan `showToast`. Script kecil di `<head>` menerapkan tema dan status furigana dari `localStorage` sebelum halaman digambar.
+`data/core.js` mendefinisikan objek `materiDatabase` dan `questionsDatabase` yang kosong, metadata bab, data kana, serta kamus `furiganaReadings`. File di `data/materi/` dan `data/soal/` menambahkan entri ke objek tersebut, lalu `app.js` memakai semuanya. `sync-core.js` adalah modul fungsi murni yang dipakai bersama oleh `app.js`, `sync.js`, dan tes Node. `sync.js` dipasang setelah `app.js` (memakai helper `LEVEL_CONFIG`, `getSettings`, `renderMain`, dsb.) dan sebelum `auth.js` (memanggil `window.NihongoSync.handleAuthSession`). `config.js` (dihasilkan dari env) mengisi `window.NIHONGO_CONFIG`; `auth.js` dimuat setelah `app.js` karena memakai helper global seperti `byId`, `storageRead`, `getStreakView`, `LEVEL_CONFIG`, `openModal`, dan `showToast`. `rank.js` dimuat terakhir setelah `auth.js` karena membaca `authState` dan memakai helper `showScreen`, `byId`, `showToast`, `getAuthAvatar`, serta `handleExpiredAuthSession`; hook di `app.js`/`auth.js` dijaga dengan `typeof` sehingga aplikasi tetap berjalan bila `rank.js` belum tersedia. Script kecil di `<head>` menerapkan tema dan status furigana dari `localStorage` sebelum halaman digambar.
 
 ---
 
@@ -409,6 +505,7 @@ Menu Utama
  ├─ Kartu kana harian (flip, N5 & N4)
  ├─ Ringkasan progres + level + Lanjutkan
  ├─ Tantangan Harian 25 soal (tema berganti tiap hari)
+ ├─ Papan Peringkat → Minggu ini / Sepanjang waktu (khusus login untuk data)
  ├─ Buku Materi → Daftar Materi → Pembaca Materi → Kuis bab
  └─ Arcade Kuis → Pilih Kuis ─┬─ Kuis Tata Bahasa / Kana
                               ├─ Kuis Kanji (25 bab per level)
@@ -417,7 +514,7 @@ Menu Utama
                                                        └─ Ulangi / Pilih kuis lain / Baca ulang
 ```
 
-Perpindahan layar memakai class `.is-active` pada salah satu dari tujuh elemen `.screen`; body menyimpan layar aktif di `data-screen`. Setiap layar baru menggulir halaman ke atas dan memfokuskan heading-nya.
+Perpindahan layar memakai class `.is-active` pada salah satu dari delapan elemen `.screen`; body menyimpan layar aktif di `data-screen`. Setiap layar baru menggulir halaman ke atas dan memfokuskan heading-nya. Saat berpindah layar, `showScreen()` memanggil hook `NihongoRank.onScreenChange(id)` yang menyalakan/mematikan hitung mundur dan memuat data papan peringkat.
 
 Aksi UI memakai **event delegation** lewat atribut `data-action` (mis. `show-materi-menu`, `open-materi`, `start-quiz`, `answer`, `next-question`). Tidak ada `onclick` inline di HTML.
 
@@ -427,7 +524,7 @@ Aksi UI memakai **event delegation** lewat atribut `data-action` (mis. `show-mat
 
 ### index.html
 
-Tujuh layar utama:
+Delapan layar utama:
 
 | Layar | ID | Ditampilkan oleh |
 |---|---|---|
@@ -438,6 +535,7 @@ Tujuh layar utama:
 | Daftar kuis kanji | `kanji-menu-screen` | `showKanjiMenu()` |
 | Arena kuis | `quiz-screen` | `startQuiz(type, key)` |
 | Hasil kuis | `result-screen` | `endQuiz()` |
+| Papan peringkat | `leaderboard-screen` | `NihongoRank.open()` (tombol piala topbar / hero) |
 
 Elemen penting:
 
@@ -463,7 +561,9 @@ Elemen penting:
 | `result-title`, `correct-answer`, `explanation-text` | Status jawaban dan penjelasan |
 | `next-btn` | Lanjut soal / lihat hasil |
 | `result-stamp`, `result-summary`, `score-big`, `score-total`, `score-percent` | Layar hasil |
-| `result-stats`, `result-best`, `daily-reward`, `confetti-layer` | Statistik, rekor, bonus harian, konfeti |
+| `result-stats`, `result-best`, `daily-reward`, `result-ranked-xp`, `confetti-layer` | Statistik, rekor, bonus harian, pesan XP Peringkat, konfeti |
+| `leaderboard-screen`, `leaderboard-stat`, `leaderboard-tabs`, `rank-countdown-value`, `leaderboard-status`, `leaderboard-list` | Layar papan peringkat, tab mingguan/sepanjang waktu, hitung mundur reset Senin 00.00 WIB, status/daftar top 50 |
+| `my-rank-card`, `profile-rank`, `tier-up-popup` | Kartu Peringkatmu, ringkasan tier di panel profil, popup animasi naik tier |
 | `modal-root`, `modal-title`, `modal-message`, `modal-confirm` | Modal konfirmasi kustom |
 | `auth-login-btn`, `auth-login-label`, `auth-profile-btn`, `auth-profile-avatar`, `auth-profile-name` | Tombol login Google / tombol profil di topbar |
 | `auth-onboarding`, `onboarding-form`, `onboarding-username`, `onboarding-avatars` | Layar onboarding username + avatar |
@@ -501,9 +601,10 @@ Kelompok komponen:
 - `.result-*`, `.confetti` — layar hasil.
 - `.modal-*`, `.toast-*` — dialog dan notifikasi.
 - `.auth-btn`, `.auth-profile-btn`, `.auth-modal-root`, `.auth-card`, `.auth-form`, `.auth-input`, `.auth-avatars`, `.auth-avatar-option`, `.auth-stats`, `.auth-error`, `.auth-loading` — login, onboarding, panel profil, dan avatar picker.
+- `.leaderboard-*`, `.rank-countdown`, `.my-rank-*`, `.tier-badge`, `.tier-legend`, `.rank-rules-card`, `.rank-state--*`, `.ranked-result`, `.profile-rank`, `.tier-up-popup`, `.rank-spinner` — XP Peringkat, papan peringkat, lencana tier, dan popup naik tier (termasuk varian mode gelap).
 - `.screen`, `.is-active` — kontrol tampilan layar.
 
-Breakpoint: `980px`, `820px` (tombol auth menyusut jadi ikon), `760px`, `560px`, `480px`, `360px`, plus `@media (prefers-reduced-motion: reduce)`.
+Breakpoint: `1040px` (tombol papan peringkat topbar disembunyikan), `980px` (layout papan peringkat menumpuk), `820px` (tombol auth menyusut jadi ikon), `760px`, `560px`, `480px`, `360px`, plus `@media (prefers-reduced-motion: reduce)`.
 
 ### data/core.js
 
@@ -579,6 +680,7 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 | `score` | `0` | Jawaban benar |
 | `combo`, `bestCombo` | `0` | Combo berjalan dan terbaik |
 | `wrongAnswers` | `0` | Jumlah jawaban salah |
+| `activeQuizAttemptId` | `0` | Nomor urut attempt kuis lokal; dikirim ke hook `NihongoRank.onQuizStart/onQuizEnd` agar klaim XP Peringkat tidak tertukar saat mengulang kuis |
 | `quizType` | `""` | `grammar`, `kana`, `kanji`, atau `daily` |
 | `currentQuizIdentifier` | `null` | Nomor bab atau `hiragana`/`katakana` |
 | `dailyKanaCache` | `null` | Cache kana harian |
@@ -620,6 +722,7 @@ Berisi state, penyimpanan, navigasi, render, materi, kuis, dan event handling.
 - Klik ganda dicegah dengan flag `answered` dan `disabled` pada tombol.
 - Kuis berakhir saat semua soal terjawab **atau** nyawa habis.
 - `endQuiz()` selalu memanggil `registerActiveDay()`; pemberian XP (materi baru, kenaikan skor terbaik, hadiah harian) memanggil `recordStreakXp()` sehingga ambang 20 XP juga menyalakan hari aktif.
+- Integrasi Tahap 4 bersifat hook opsional: `showScreen()` → `NihongoRank.onScreenChange(id)`, `startQuiz()` → `onQuizStart(...)` setelah state kuis direset, `endQuiz()` → `onQuizEnd(...)` tepat setelah `showScreen("result-screen")`, dan `showMateri()` → `onMaterialRead({ level, bab })` hanya bila `!wasRead` dan bukan kana. Bila `rank.js` belum dimuat, hook dilewati tanpa error. XP Level tidak diubah oleh integrasi ini.
 - `saveSettings()`, `markMateriRead()`, `saveBestScore()`, `registerActiveDay()`, `updateDailyRecord()`, dan `resetProgressData()` memperbarui penanda waktu sinkron (`settingsAt`, `lastMateriAt`, `resetAt`, `streakResetAt`) lalu memanggil `window.NihongoSync` (`noteSettingsChanged`, `noteProgressChanged`, `onLevelReset`) bila modul sinkron sudah dimuat.
 - `requestReset()` menampilkan dialog berbeda untuk tamu dan pengguna login: tamu cukup reset perangkat level aktif, sedangkan pengguna login hanya mendapat tombol **Reset di perangkat ini DAN di cloud** + **Batal** karena reset cloud akan disinkronkan.
 - `Esc` saat kuis aktif membuka modal konfirmasi keluar; `Esc` saat panel streak terbuka menutup panel tersebut.
@@ -664,7 +767,18 @@ Modul terpisah untuk login Google, onboarding, dan profil agar `app.js` tetap fo
 - Ketersediaan username dicek dengan `select("id").eq("username", username).maybeSingle()`; jika baris ditemukan dan `id` bukan milik sendiri, username dianggap terpakai.
 - Submit tetap mengandalkan unique constraint di database; error balapan (dua pengguna menyimpan bersamaan) ditangani lewat `23505`.
 - `id` selalu diambil dari `auth.uid()` sesi, bukan input pengguna.
-- `resetAuthSessionState()` dan `handleAuthStateChange()` memberi tahu `NihongoSync.handleAuthSignedOut()` / `handleAuthSession(user)` agar timer dan sesi sinkron dihentikan atau dimulai sesuai status login.
+- `resetAuthSessionState()` dan `handleAuthStateChange()` memberi tahu `NihongoSync.handleAuthSignedOut()` / `handleAuthSession(user)` agar timer dan sesi sinkron dihentikan atau dimulai sesuai status login. `resetAuthSessionState()` juga memanggil hook `NihongoRank.onAuthSignedOut()`; `renderAuthProfile()` memanggil `onProfileRender()`; dan `loadAuthProfile()` yang berhasil memanggil `onProfileLoaded()`. Hook ini opsional dan tidak mengubah alur login/profil Tahap 3.
+
+### rank.js
+
+Modul mandiri untuk seluruh fitur XP Peringkat (Tahap 4) yang dimuat setelah `auth.js`. Tidak pernah memanggil RPC saat tamu atau saat `authState.client.rpc` tidak tersedia, sehingga mode tamu, offline, dan pengujian mock tetap bebas error.
+
+- **State & API**: `window.NihongoRank` mengekspos `open`, `onScreenChange`, `onQuizStart`, `onQuizEnd`, `onMaterialRead`, `onProfileLoaded`, `onProfileRender`, `onAuthSignedOut`. Semua hasil RPC dinormalisasi (array/scalar/objek) dan dijaga nomor urut (`seq`) agar respons lama tidak menimpa tampilan baru.
+- **Klaim kuis**: `onQuizStart` menyimpan sesi aktif (source, ref, level, total, promise `start_quiz_session`) untuk grammar/kanji/daily; kana ditandai non-peringkat. Bila `start_quiz_session` gagal, kuis tetap berjalan dan pesan ramah ditampilkan; `onQuizEnd` menunggu promise start, memanggil `award_quiz_xp` (hanya untuk attempt yang masih aktif), lalu menampilkan XP Peringkat dari respons server. Klaim ulang, batas harian, terlalu cepat, sesi kedaluwarsa, rate limit, fitur belum tersedia, dan gangguan jaringan dipetakan ke pesan masing-masing; setelah XP > 0 papan peringkat diinvalidasi dan `get_my_rank` dimuat ulang.
+- **Klaim materi**: `onMaterialRead` hanya dipanggil untuk bab baru (bukan kana) dan pengguna login dengan `.rpc`; menampilkan toast hasil klaim (`15 XP`, sudah diklaim, batas 10 materi/hari, batas 1.500/hari) dengan throttle pesan offline.
+- **Papan peringkat**: state tab `weekly`/`alltime`, cache per tab, hitung mundur ke Senin 00.00 WIB (`getNextWeekReset`), rollover minggu otomatis, render top 50, sorotan baris sendiri berdasarkan username profil (case-insensitive), lencana tier, kartu **Peringkatmu** dari `get_my_rank`, error/retry, empty state, dan ajakan login untuk tamu. `onAuthSignedOut` membatalkan cache, menandai kuis aktif sebagai `auth_lost` (tanpa kehilangan attempt tamu/kana), dan mempertahankan cache tier.
+- **Tier**: urutan nama `Perunggu → Perak → Emas → Safir → Berlian` untuk komparasi naik tier; ambang tetap hanya di server. `nn_rank_tier_v1` (`{ userId, tier }`) dipakai untuk mendeteksi kenaikan tier saat klaim berhasil dan memicu `#tier-up-popup`; tidak dihapus reset progres/logout.
+- **Profil**: `#profile-rank` menampilkan lencana tier, total XP Peringkat sepanjang waktu, peringkat sepanjang waktu, dan sisa XP menuju tier berikutnya dari server (`xp_menuju_tier_berikutnya`/`tier_berikutnya`), atau pesan netral bila RPC belum tersedia. Tidak menampilkan email/nama asli.
 
 ### sync-core.js dan sync.js
 
@@ -687,7 +801,7 @@ Modul terpisah untuk login Google, onboarding, dan profil agar `app.js` tetap fo
 - Perangkat bersama memakai `nn_last_user_id`: pengguna berbeda + data lokal berisi memunculkan modal terkunci; pengguna tamu sebelumnya diizinkan merge otomatis.
 - API publik: `noteProgressChanged`, `noteSettingsChanged`, `onLevelReset`, `handleAuthSession`, `handleAuthSignedOut`, `flushForLogout`, `getStatus`, plus `_readLocalSnapshot`/`_writeLocalSnapshot` untuk pengujian.
 
-### supabase/schema.sql, supabase/progress.sql, dan scripts/generate-config.js
+### supabase/schema.sql, supabase/progress.sql, supabase/ranked-xp.sql, dan scripts/generate-config.js
 
 **`supabase/schema.sql`** — dijalankan sekali di SQL Editor Supabase (idempoten):
 
@@ -704,6 +818,14 @@ Modul terpisah untuk login Google, onboarding, dan profil agar `app.js` tetap fo
 - RLS aktif. `revoke all` dari `public, anon, authenticated`, lalu grant minimal hanya ke `authenticated`: SELECT (`user_id, data, updated_at`), INSERT (`user_id, data`), UPDATE (`data`). Tidak ada grant DELETE.
 - Policy: `user_progress_select_own`, `user_progress_insert_own`, `user_progress_update_own` — semuanya `auth.uid() = user_id` (update memakai `using` dan `with check`). Tidak ada policy DELETE sehingga default-deny; `anon` tidak punya akses sama sekali.
 - Semua tabel, kolom, fungsi, dan policy diberi komentar bahasa Indonesia.
+
+**`supabase/ranked-xp.sql`** — dijalankan terakhir setelah `schema.sql` dan `progress.sql`, idempoten:
+
+- Tabel `public.quiz_sessions` dan `public.xp_events` dengan constraint/check/index seperti dijelaskan pada bagian [XP Peringkat, Tier & Papan Peringkat (Tahap 4)](#xp-peringkat-tier--papan-peringkat-tahap-4).
+- RLS aktif; hanya `SELECT` baris sendiri untuk `authenticated`; tidak ada grant/policy tulis; `anon` tanpa akses.
+- `public.rank_tiers()` + helper internal `rank_tier_for_xp`, `ranked_xp_between`, `ranked_rank_between` (execute dicabut dari semua role client).
+- Enam RPC publik `SECURITY DEFINER` (`set search_path = ''`, nama ter-skema penuh, menolak `auth.uid()` null): `start_quiz_session`, `award_quiz_xp`, `award_material_xp`, `get_weekly_leaderboard`, `get_alltime_leaderboard`, `get_my_rank`; `REVOKE EXECUTE` dari `public`/`anon`/`authenticated` lalu `GRANT EXECUTE` hanya ke `authenticated`.
+- Semua tabel, kolom, fungsi, dan index diberi komentar berbahasa Indonesia, termasuk peringatan keterbatasan anti-curang.
 
 **`scripts/generate-config.js`** — skrip Node tanpa dependency eksternal:
 
@@ -751,6 +873,13 @@ Modul terpisah untuk login Google, onboarding, dan profil agar `app.js` tetap fo
 - Ambang level: 0, 150, 400, 750, 1200, 1800, 2500 XP.
 - Nama level: 初心者, 見習い, 学習者, 挑戦者, 達人, 師範, 伝説.
 
+**XP Peringkat (server, khusus login)**
+
+- **XP Level** di atas tetap dihitung lokal untuk semua pengguna (termasuk tamu/offline). **XP Peringkat** adalah nilai terpisah yang hanya dicatat server lewat RPC di `supabase/ranked-xp.sql` dan dipakai untuk leaderboard serta tier.
+- Rumus: kuis tata bahasa `benar×10` + bonus `20` bila sempurna; kuis kanji `benar×12` + bonus `20` bila sempurna; tantangan harian `benar×8` tanpa bonus sempurna (sekali per hari per level); materi baru Bab 1–50 `15` sekali per bab (maks. 10 klaim materi per hari). Kuis kana dan streak tidak memberi XP Peringkat.
+- Batas harian **1.500 XP Peringkat** per pengguna (Asia/Jakarta, reset 00.00 WIB); klaim yang melebihi sisa kuota diberi sebagian. Minggu leaderboard dimulai Senin 00.00 WIB. Tier: Perunggu 0, Perak 500, Emas 2.000, Safir 6.000, Berlian 15.000 (total sepanjang waktu, sumber tunggal `public.rank_tiers()`).
+- Server memvalidasi kepemilikan sesi, umur sesi ≤ 2 jam, waktu minimum 2 detik/soal, rentang jumlah benar, idempotensi, dan batas harian. **Keterbatasan**: jumlah benar tetap dilaporkan browser, jadi server tidak dapat membuktikan kejujuran jawaban; ini bukan anti-cheat mutlak. Detail dan checklist ada di [XP Peringkat, Tier & Papan Peringkat (Tahap 4)](#xp-peringkat-tier--papan-peringkat-tahap-4).
+
 ---
 
 ## Penyimpanan Progres
@@ -777,6 +906,7 @@ Modul terpisah untuk login Google, onboarding, dan profil agar `app.js` tetap fo
 | `nn_last_user_id` | UUID akun terakhir yang login di perangkat ini (deteksi perangkat bersama; tidak dihapus saat reset progres) |
 | `nn_streak` | Streak harian global: `{ "current": 0, "longest": 0, "lastActiveDate": null, "activeDays": [] }` (maks. 60 tanggal terakhir) |
 | `nn_streak_xp` | Akumulator XP hari ini untuk aturan hari aktif: `{ "date": "YYYY-MM-DD", "xp": 0 }` (tidak disinkronkan) |
+| `nn_rank_tier_v1` | Cache tier XP Peringkat terakhir `{ "userId": "<uuid>", "tier": "Perunggu" }` untuk mendeteksi kenaikan tier dan memicu animasi; bukan sumber data leaderboard dan **tidak dihapus** saat reset progres maupun logout |
 
 Perilaku:
 
@@ -834,7 +964,7 @@ Perilaku:
 - XP/level tidak disimpan sebagai angka utama; dihitung ulang dari data dasar setelah normalize/merge.
 - `resetAt` per level dan streak memakai waktu paling baru (newest wins); `settingsAt` juga newest wins (pengaturan dari sisi yang terakhir diubah).
 - Riwayat harian tidak dipangkas oleh aplikasi (hanya menyimpan empat field ringkas per tanggal) agar tetap di bawah batas 500.000 byte; batas tetap ditegakkan constraint database.
-- Snapshot ini bukan sumber kebenaran leaderboard; validasi ranking terpisah direncanakan pada tahap berikutnya.
+- Snapshot ini bukan sumber kebenaran leaderboard; XP Peringkat, tier, dan papan peringkat dicatat terpisah di server melalui `supabase/ranked-xp.sql` (`quiz_sessions`/`xp_events`) dan tidak ikut direset, di-merge, atau dihapus oleh sinkronisasi progres Tahap 3.
 
 **Penyimpanan sesi Supabase (terpisah dari progres belajar)**
 
@@ -1009,9 +1139,10 @@ Pastikan ambang XP berurutan naik.
 ## Catatan Teknis & Keterbatasan
 
 - **Aplikasi belajar statis + auth dan sinkronisasi opsional**: seluruh fitur belajar berjalan di browser tanpa login. Login Google, profil, dan sinkronisasi progres opsional memakai Supabase (Auth + tabel `profiles` dan `user_progress`); tidak ada server aplikasi sendiri.
-- **Progres lokal + cloud**: tamu menyimpan progres di `localStorage` perangkat. Setelah login, data dasar progres disinkronkan ke `public.user_progress` (maks. 500.000 byte) dengan merge per level, penjaga `updated_at`, retry offline, dan backoff. Data cloud bukan sumber kebenaran leaderboard; validasi ranking direncanakan terpisah.
-- **Tidak disinkronkan**: level aktif (`nihongo-active-level`) dan akumulator `nn_streak_xp` tetap perangkat. Sesi login memakai key `sb-*` milik supabase-js.
-- **Verifikasi SQL live**: file `supabase/schema.sql` dan `supabase/progress.sql` perlu dijalankan manual di SQL Editor; repo tidak menyimpan `service_role` atau kredensial admin. Checklist pengujian RLS/batas ukuran ada di [Setup Login Google & Supabase](#setup-login-google--supabase).
+- **Progres lokal + cloud**: tamu menyimpan progres di `localStorage` perangkat. Setelah login, data dasar progres disinkronkan ke `public.user_progress` (maks. 500.000 byte) dengan merge per level, penjaga `updated_at`, retry offline, dan backoff. Data cloud ini bukan sumber kebenaran leaderboard; XP Peringkat dicatat terpisah di `public.xp_events` melalui RPC tervalidasi server (`supabase/ranked-xp.sql`).
+- **Anti-cheat XP Peringkat**: server memvalidasi sesi, durasi minimum, rentang jawaban benar, idempotensi, dan batas harian, tetapi **jumlah jawaban benar tetap berasal dari browser** sehingga sistem tidak kebal kecurangan. Papan peringkat hanya mengekspos username, avatar, tier, dan total XP (tanpa email/`user_id`). Lihat [Keterbatasan anti-curang](#keterbatasan-anti-curang-wajib-diketahui).
+- **Tidak disinkronkan**: level aktif (`nihongo-active-level`) dan akumulator `nn_streak_xp` tetap perangkat. XP Peringkat tidak disimpan di snapshot lokal dan tidak memiliki antrean offline; sesi login memakai key `sb-*` milik supabase-js. `nn_rank_tier_v1` hanya cache animasi tier dan tidak ikut reset/logout.
+- **Verifikasi SQL live**: file `supabase/schema.sql`, `supabase/progress.sql`, dan `supabase/ranked-xp.sql` perlu dijalankan manual di SQL Editor dengan urutan tersebut; repo tidak menyimpan `service_role` atau kredensial admin. Checklist pengujian RLS/batas ukuran ada di [Setup Login Google & Supabase](#setup-login-google--supabase), dan checklist XP Peringkat/leaderboard ada di [XP Peringkat, Tier & Papan Peringkat (Tahap 4)](#xp-peringkat-tier--papan-peringkat-tahap-4).
 - **Tes**: aturan merge murni diuji dengan `node scripts/test-sync-core.js`; pengujian browser (Playwright) dijalankan terpisah terhadap server lokal port 8123.
 - **Tanpa bundler**: tidak ada npm, bundler, atau kompilasi. Supabase JS dimuat dari CDN, sedangkan `config.js` dihasilkan oleh skrip Node bawaan (`scripts/generate-config.js`) dari environment variable.
 - **Furigana berbasis kamus**: teks Jepang tanpa bacaan dalam kurung memakai kamus `furiganaReadings`. Bila menambah kosakata/kanji baru, tambahkan bacaan yang sesuai agar cakupan ruby tetap penuh. Bacaan dalam kurung tetap diprioritaskan.

@@ -28,7 +28,8 @@ const DAILY_THEMES = [
 const DAILY_VOCAB_KINDS = ["kanji-meaning", "reading-meaning", "meaning-kanji"];
 const SCREEN_IDS = [
     "main-menu-screen", "materi-menu-screen", "materi-content-screen",
-    "quiz-menu-screen", "kanji-menu-screen", "quiz-screen", "result-screen"
+    "quiz-menu-screen", "kanji-menu-screen", "quiz-screen", "result-screen",
+    "leaderboard-screen"
 ];
 const LEVEL_CONFIG = {
     n5: {
@@ -120,7 +121,8 @@ const SCREEN_TITLES = {
     "quiz-menu-screen": "Pilih Kuis — Nihongo Notebook",
     "kanji-menu-screen": "Kuis Kanji — Nihongo Notebook",
     "quiz-screen": "Kuis — Nihongo Notebook",
-    "result-screen": "Hasil Kuis — Nihongo Notebook"
+    "result-screen": "Hasil Kuis — Nihongo Notebook",
+    "leaderboard-screen": "Papan Peringkat — Nihongo Notebook"
 };
 const LEVELS = [
     { xp: 0, jp: "初心者", title: "Pemula" },
@@ -185,6 +187,7 @@ let lastFocusedElement = null;
 let dailyKanaCache = null;
 let kanjiByChapterCache = null;
 let kanjiPoolCache = null;
+let activeQuizAttemptId = 0;
 
 const ui = {
     materiRange: "all",
@@ -895,6 +898,10 @@ function showScreen(id) {
             heading.setAttribute("tabindex", "-1");
             heading.focus({ preventScroll: true });
         }
+    }
+
+    if (typeof NihongoRank !== "undefined" && NihongoRank && typeof NihongoRank.onScreenChange === "function") {
+        NihongoRank.onScreenChange(id);
     }
 }
 
@@ -2425,6 +2432,9 @@ function showMateri(key) {
     }
 
     markMateriRead(normalized);
+    if (!wasRead && normalized !== "kana" && typeof NihongoRank !== "undefined" && NihongoRank && typeof NihongoRank.onMaterialRead === "function") {
+        NihongoRank.onMaterialRead({ level: activeLevel, bab: Number(normalized) });
+    }
     updateMateriNav();
     updateReaderCta();
     showScreen("materi-content-screen");
@@ -2821,6 +2831,17 @@ function startQuiz(type, identifier) {
     byId("score-display").textContent = "0";
     updateCombo();
 
+    activeQuizAttemptId += 1;
+    if (typeof NihongoRank !== "undefined" && NihongoRank && typeof NihongoRank.onQuizStart === "function") {
+        NihongoRank.onQuizStart({
+            attemptId: activeQuizAttemptId,
+            quizType: type,
+            identifier: currentQuizIdentifier,
+            level: activeLevel,
+            totalQuestions: preparedQuestions.length
+        });
+    }
+
     showScreen("quiz-screen");
     showQuestion();
 }
@@ -3149,6 +3170,17 @@ function endQuiz() {
     }
 
     showScreen("result-screen");
+
+    if (typeof NihongoRank !== "undefined" && NihongoRank && typeof NihongoRank.onQuizEnd === "function") {
+        NihongoRank.onQuizEnd({
+            attemptId: activeQuizAttemptId,
+            quizType: quizType,
+            identifier: currentQuizIdentifier,
+            level: activeLevel,
+            correctCount: score,
+            total: total
+        });
+    }
 
     const celebrate = perfect || saveResult.isRecord || Boolean(dailyOutcome && dailyOutcome.earned > 0);
     if (celebrate) {

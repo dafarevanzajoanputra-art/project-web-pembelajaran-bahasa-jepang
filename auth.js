@@ -351,6 +351,9 @@ function renderAuthProfile() {
     renderAuthProfileStats();
     setAuthFormError("profile", "");
     setAuthSaving("profile", authState.savingScope === "profile");
+    if (typeof window !== "undefined" && window.NihongoRank && typeof window.NihongoRank.onProfileRender === "function") {
+        window.NihongoRank.onProfileRender();
+    }
 }
 
 function renderAuthProfileStats() {
@@ -777,6 +780,9 @@ async function loadAuthProfile() {
     authState.profileError = null;
     syncAuthProfileForm();
     renderAuthArea();
+    if (typeof window !== "undefined" && window.NihongoRank && typeof window.NihongoRank.onProfileLoaded === "function") {
+        window.NihongoRank.onProfileLoaded();
+    }
 
     if (authState.profile) {
         if (authState.profileOpen) renderAuthProfile();
@@ -806,6 +812,9 @@ function resetAuthSessionState() {
     authState.onboardingDismissed = false;
     resetAuthFormState("onboarding");
     resetAuthFormState("profile");
+    if (typeof window !== "undefined" && window.NihongoRank && typeof window.NihongoRank.onAuthSignedOut === "function") {
+        window.NihongoRank.onAuthSignedOut();
+    }
 }
 
 function handleExpiredAuthSession() {

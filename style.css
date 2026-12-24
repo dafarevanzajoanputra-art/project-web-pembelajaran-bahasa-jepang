@@ -4919,3 +4919,691 @@ kbd {
         height: 17px;
     }
 }
+
+/* ============================================================
+   XP PERINGKAT, TIER & PAPAN PERINGKAT (TAHAP 4)
+   ============================================================ */
+
+.leaderboard-topbar-btn {
+    color: var(--ink-2);
+}
+
+/* ----- Pesan hasil kuis ----- */
+
+.ranked-result {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto 16px;
+    padding: 9px 14px;
+    border: 1px dashed var(--line-strong);
+    border-radius: 12px;
+    background: rgba(251, 246, 234, 0.7);
+    color: var(--ink-2);
+    font-size: 0.73rem;
+    font-weight: 600;
+    line-height: 1.6;
+    text-align: center;
+}
+
+.ranked-result strong {
+    color: var(--ink);
+    font-weight: 800;
+}
+
+.ranked-result.is-loading {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink-3);
+}
+
+.ranked-result.is-earned {
+    border: 1.5px solid var(--gold);
+    background: rgba(197, 154, 74, 0.13);
+    color: var(--ink);
+}
+
+.ranked-result.is-earned strong {
+    color: var(--red-deep);
+    font-family: var(--font-display);
+    font-size: 1rem;
+}
+
+.ranked-result.is-claimed {
+    border-color: rgba(197, 154, 74, 0.55);
+    background: rgba(197, 154, 74, 0.08);
+    color: #76551c;
+}
+
+.ranked-result.is-warn {
+    border: 1px solid rgba(224, 139, 51, 0.65);
+    background: rgba(224, 139, 51, 0.1);
+    color: #7c4a12;
+}
+
+.ranked-result.is-guest,
+.ranked-result.is-offline,
+.ranked-result.is-info {
+    border-style: dashed;
+    background: rgba(35, 32, 25, 0.03);
+    color: var(--ink-2);
+}
+
+.ranked-result-link {
+    margin-left: 2px;
+    font-size: inherit;
+}
+
+/* ----- Spinner ----- */
+
+.rank-spinner {
+    display: inline-block;
+    width: 30px;
+    height: 30px;
+    flex: 0 0 auto;
+    border: 3px solid var(--line-strong);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: authSpin 0.8s linear infinite;
+}
+
+.rank-spinner--small {
+    width: 14px;
+    height: 14px;
+    border-width: 2px;
+}
+
+/* ----- Lencana tier ----- */
+
+.tier-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-family: var(--font-sans);
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1.5;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.tier-badge.tier-perunggu {
+    border-color: #c58f56;
+    background: #f0dfc8;
+    color: #7a4a1e;
+}
+
+.tier-badge.tier-perak {
+    border-color: #9aa3ad;
+    background: #e9ecef;
+    color: #46505a;
+}
+
+.tier-badge.tier-emas {
+    border-color: #c9a54b;
+    background: #f7e7b5;
+    color: #775410;
+}
+
+.tier-badge.tier-safir {
+    border-color: #5e8ccf;
+    background: #dbe8fb;
+    color: #244b86;
+}
+
+.tier-badge.tier-berlian {
+    border-color: #63b7bd;
+    background: #e0f4f3;
+    color: #1e646b;
+}
+
+/* ----- Papan peringkat ----- */
+
+.leaderboard-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 310px);
+    gap: 18px;
+    align-items: start;
+}
+
+.leaderboard-main {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+.leaderboard-side {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.leaderboard-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+}
+
+.leaderboard-tabs {
+    padding-bottom: 0;
+}
+
+.leaderboard-tabs .filter-tab {
+    padding: 9px 18px;
+    font-size: 0.76rem;
+}
+
+.rank-countdown {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    padding: 8px 12px;
+    border: 1px dashed var(--line-strong);
+    border-radius: 10px;
+    background: rgba(251, 246, 234, 0.55);
+    color: var(--ink-3);
+    font-size: 0.63rem;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.rank-countdown-label {
+    letter-spacing: 0.04em;
+}
+
+.rank-countdown strong {
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 0.82rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.rank-countdown small {
+    color: var(--ink-3);
+    font-size: 0.58rem;
+    font-weight: 600;
+}
+
+.leaderboard-status .empty-state {
+    padding: 38px 20px;
+}
+
+.leaderboard-status .empty-state .btn {
+    margin-top: 4px;
+}
+
+.rank-state--loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.rank-state--loading h3 {
+    margin: 0;
+}
+
+.leaderboard-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.leaderboard-row {
+    display: grid;
+    grid-template-columns: 54px 38px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+    background: rgba(251, 246, 234, 0.72);
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.leaderboard-row:hover {
+    border-color: var(--line-strong);
+}
+
+.leaderboard-row.is-own {
+    border-color: var(--gold);
+    background: rgba(197, 154, 74, 0.14);
+    box-shadow: 3px 3px 0 rgba(197, 154, 74, 0.2);
+}
+
+.rank-position {
+    color: var(--ink-2);
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.leaderboard-row.is-own .rank-position {
+    color: var(--red-deep);
+}
+
+.rank-avatar {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--paper-3);
+    font-size: 1.1rem;
+    line-height: 1;
+}
+
+.rank-user {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 8px;
+    min-width: 0;
+}
+
+.rank-name {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--ink);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rank-you {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--red);
+    color: #fff8ec;
+    font-size: 0.55rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+
+.rank-xp {
+    color: var(--ink-3);
+    font-size: 0.64rem;
+    white-space: nowrap;
+}
+
+.rank-xp strong {
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 0.9rem;
+    font-weight: 800;
+}
+
+.rank-rules-card {
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: rgba(251, 246, 234, 0.6);
+}
+
+.leaderboard-rules ul {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 8px 0 0;
+    padding-left: 18px;
+    color: var(--ink-2);
+    font-size: 0.72rem;
+    line-height: 1.6;
+}
+
+.leaderboard-rules li::marker {
+    color: var(--red);
+}
+
+.leaderboard-rules b {
+    color: var(--ink);
+}
+
+.my-rank-card {
+    padding: 16px;
+    border: 1.5px solid var(--ink);
+    border-radius: 16px;
+    background: rgba(251, 246, 234, 0.82);
+    box-shadow: 4px 4px 0 rgba(35, 32, 25, 0.1);
+}
+
+.my-rank-title {
+    margin: 6px 0 10px;
+    font-size: 1.35rem;
+    line-height: 1.2;
+}
+
+.my-rank-desc,
+.my-rank-next,
+.my-rank-hint {
+    margin: 0 0 10px;
+    color: var(--ink-2);
+    font-size: 0.72rem;
+    line-height: 1.6;
+}
+
+.my-rank-hint {
+    margin-bottom: 0;
+    color: var(--ink-3);
+}
+
+.my-rank-tier {
+    margin-bottom: 10px;
+}
+
+.my-rank-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0 0 10px;
+}
+
+.my-rank-stat {
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: rgba(35, 32, 25, 0.03);
+}
+
+.my-rank-stat dt {
+    color: var(--ink-3);
+    font-size: 0.56rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.my-rank-stat dd {
+    margin: 3px 0 0;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.my-rank-stat dd small {
+    margin-left: 4px;
+    color: var(--ink-3);
+    font-family: var(--font-sans);
+    font-size: 0.62rem;
+    font-weight: 700;
+}
+
+.my-rank-action {
+    width: 100%;
+    margin-top: 4px;
+}
+
+.my-rank-loading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    color: var(--ink-3);
+    font-size: 0.72rem;
+}
+
+.tier-legend p {
+    margin: 8px 0 0;
+    color: var(--ink-2);
+    font-size: 0.72rem;
+    line-height: 1.6;
+}
+
+.tier-legend .tier-legend-note {
+    color: var(--ink-3);
+    font-size: 0.64rem;
+}
+
+/* ----- Tier di profil ----- */
+
+.profile-rank {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: rgba(197, 154, 74, 0.08);
+}
+
+.profile-rank-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.profile-rank-label {
+    color: var(--ink-3);
+    font-size: 0.58rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.profile-rank-total {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 0.72rem;
+    line-height: 1.5;
+}
+
+.profile-rank-total b {
+    color: var(--ink);
+}
+
+.profile-rank-next,
+.profile-rank-note {
+    margin: 0;
+    color: var(--ink-3);
+    font-size: 0.66rem;
+    line-height: 1.5;
+}
+
+.rank-inline-btn {
+    align-self: flex-start;
+    margin-top: 2px;
+    font-size: 0.66rem;
+}
+
+/* ----- Popup naik tier ----- */
+
+.tier-up-popup {
+    position: fixed;
+    top: 76px;
+    left: 50%;
+    z-index: 135;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100% - 24px);
+    padding: 12px 22px;
+    border: 1.5px solid var(--gold);
+    border-radius: 999px;
+    background: var(--ink);
+    box-shadow: 0 10px 30px rgba(35, 32, 25, 0.28);
+    color: var(--paper-2);
+    font-family: var(--font-display);
+    font-size: 0.92rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, -14px) scale(0.92);
+    transition: opacity 0.25s var(--ease-out), transform 0.35s var(--ease-out);
+}
+
+.tier-up-popup.is-visible {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+    animation: tierUpPop 0.55s var(--ease-out) both;
+}
+
+.tier-up-spark {
+    color: var(--gold);
+    font-size: 1.05em;
+}
+
+@keyframes tierUpPop {
+    0% { transform: translate(-50%, -14px) scale(0.9); }
+    60% { transform: translate(-50%, 0) scale(1.06); }
+    100% { transform: translate(-50%, 0) scale(1); }
+}
+
+/* ----- Mode gelap ----- */
+
+:root[data-theme="dark"] .leaderboard-row,
+:root[data-theme="dark"] .my-rank-card,
+:root[data-theme="dark"] .rank-rules-card,
+:root[data-theme="dark"] .rank-countdown,
+:root[data-theme="dark"] .profile-rank {
+    background: rgba(33, 28, 21, 0.78);
+}
+
+:root[data-theme="dark"] .leaderboard-row.is-own {
+    background: rgba(215, 177, 107, 0.12);
+    border-color: var(--gold);
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.3);
+}
+
+:root[data-theme="dark"] .my-rank-stat {
+    background: rgba(242, 233, 217, 0.04);
+}
+
+:root[data-theme="dark"] .ranked-result {
+    background: rgba(33, 28, 21, 0.72);
+}
+
+:root[data-theme="dark"] .ranked-result.is-earned {
+    background: rgba(215, 177, 107, 0.14);
+}
+
+:root[data-theme="dark"] .ranked-result.is-claimed {
+    background: rgba(215, 177, 107, 0.1);
+    color: #e8c78e;
+}
+
+:root[data-theme="dark"] .ranked-result.is-warn {
+    background: rgba(230, 155, 86, 0.12);
+    color: #f0b57b;
+}
+
+:root[data-theme="dark"] .ranked-result.is-guest,
+:root[data-theme="dark"] .ranked-result.is-offline,
+:root[data-theme="dark"] .ranked-result.is-info {
+    background: rgba(242, 233, 217, 0.04);
+}
+
+:root[data-theme="dark"] .tier-badge.tier-perunggu {
+    border-color: rgba(197, 143, 86, 0.5);
+    background: rgba(197, 143, 86, 0.18);
+    color: #e3b688;
+}
+
+:root[data-theme="dark"] .tier-badge.tier-perak {
+    border-color: rgba(170, 180, 192, 0.45);
+    background: rgba(170, 180, 192, 0.16);
+    color: #d3dbe3;
+}
+
+:root[data-theme="dark"] .tier-badge.tier-emas {
+    border-color: rgba(215, 177, 107, 0.5);
+    background: rgba(215, 177, 107, 0.18);
+    color: #ecd196;
+}
+
+:root[data-theme="dark"] .tier-badge.tier-safir {
+    border-color: rgba(110, 155, 220, 0.5);
+    background: rgba(110, 155, 220, 0.18);
+    color: #a9c7f0;
+}
+
+:root[data-theme="dark"] .tier-badge.tier-berlian {
+    border-color: rgba(110, 200, 205, 0.45);
+    background: rgba(110, 200, 205, 0.16);
+    color: #a5e3e5;
+}
+
+:root[data-theme="dark"] .tier-up-popup {
+    background: #2b241a;
+    color: #fbf3e4;
+}
+
+/* ----- Responsif tahap 4 ----- */
+
+@media (max-width: 1040px) {
+    .leaderboard-topbar-btn {
+        display: none;
+    }
+}
+
+@media (max-width: 980px) {
+    .leaderboard-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 760px) {
+    .leaderboard-toolbar {
+        align-items: flex-start;
+    }
+
+    .rank-countdown {
+        width: 100%;
+        justify-content: space-between;
+    }
+}
+
+@media (max-width: 560px) {
+    .leaderboard-row {
+        grid-template-columns: 40px 32px minmax(0, 1fr) auto;
+        gap: 8px;
+        padding: 9px 10px;
+    }
+
+    .rank-avatar {
+        width: 32px;
+        height: 32px;
+        font-size: 0.95rem;
+    }
+
+    .rank-position {
+        font-size: 0.86rem;
+    }
+
+    .rank-xp strong {
+        font-size: 0.8rem;
+    }
+
+    .leaderboard-rules ul {
+        font-size: 0.68rem;
+    }
+
+    .tier-up-popup {
+        top: 66px;
+        width: max-content;
+        padding: 10px 16px;
+        font-size: 0.76rem;
+    }
+}
+
+/* Tahap 4: di layar sempit kartu Peringkatmu tampil di atas daftar */
+@media (max-width: 980px) {
+    .leaderboard-side { display: contents; }
+    #my-rank-card { order: -1; }
+}
