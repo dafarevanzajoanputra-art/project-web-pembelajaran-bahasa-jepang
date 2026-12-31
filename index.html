@@ -23,8 +23,9 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@400;600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@400;600;800&family=Zen+Kurenaido&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="themes.css">
 </head>
 <body data-screen="main-menu-screen">
 
@@ -40,69 +41,206 @@
             </span>
         </button>
         <div class="topbar-actions">
+            <button type="button" class="topbar-coin hidden" id="topbar-coin" data-economy-action="open-shop" aria-label="Saldo Koin. Buka Toko Koin." title="Toko Koin">
+                <span class="topbar-coin-icon" aria-hidden="true">🪙</span>
+                <span class="topbar-coin-value" id="topbar-coin-value">0</span>
+            </button>
             <button type="button" class="level-btn" data-action="toggle-level" aria-label="Level N5 aktif. Ganti ke N4" title="Ganti ke level N4">
                 <span class="level-btn-stamp" data-level-current>N5</span>
                 <span class="level-btn-text"><b>Level</b><small>klik ganti</small></span>
             </button>
-            <button type="button" class="icon-btn leaderboard-topbar-btn" data-action="open-leaderboard" aria-label="Buka papan peringkat" title="Papan peringkat">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v2a3 3 0 0 0 3 3"/><path d="M17 6h3v2a3 3 0 0 1-3 3"/>
+            <button type="button" class="icon-btn menu-toggle-btn" id="menu-toggle-btn" data-action="toggle-menu" aria-label="Buka menu" aria-expanded="false" aria-controls="app-menu" aria-haspopup="dialog" title="Menu">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+                    <path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>
                 </svg>
+                <span class="menu-toggle-dot" aria-hidden="true"></span>
             </button>
-            <div class="streak-wrap">
-                <button type="button" class="streak-btn" id="streak-btn" data-action="toggle-streak" aria-expanded="false" aria-controls="streak-panel" aria-label="Streak 0 hari, belum aktif hari ini. Klik untuk lihat detail." title="Streak harian">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M12 2.5c.8 3.2-1.8 4.5-1.8 6.9 0 1.4 1 2.4 2.3 2.4 1.4 0 2.4-1.1 2.4-2.6 0-.4-.1-.8-.2-1.2 2 1.5 3.6 3.9 3.6 6.7a6.3 6.3 0 0 1-12.6 0c0-4 2.7-6.4 4.3-8.8.8-1.2 1.4-2.2 2-3.4Z"/>
-                    </svg>
-                    <span id="streak-count" class="streak-count">0</span>
-                </button>
-                <div id="streak-panel" class="streak-panel hidden" role="dialog" aria-label="Detail streak harian"></div>
-            </div>
-            <button type="button" class="icon-btn theme-btn" data-action="toggle-theme" aria-pressed="false" aria-label="Aktifkan mode gelap" title="Aktifkan mode gelap">
-                <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/>
-                </svg>
-                <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/>
-                </svg>
-            </button>
-            <button type="button" class="icon-btn furigana-btn" data-action="toggle-furigana" aria-pressed="true" aria-label="Sembunyikan furigana" title="Sembunyikan furigana">
-                <span class="furigana-glyph" aria-hidden="true">あ</span>
-            </button>
-            <button type="button" class="icon-btn sound-btn" data-action="toggle-sound" aria-pressed="true" title="Matikan suara">
-                <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M11 5 6.5 9H3v6h3.5L11 19V5Z"/><path d="M15 8.5a5 5 0 0 1 0 7"/><path d="M17.5 6a8.5 8.5 0 0 1 0 12"/>
-                </svg>
-                <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M11 5 6.5 9H3v6h3.5L11 19V5Z"/><path d="m16 9 5 6"/><path d="m21 9-5 6"/>
-                </svg>
-            </button>
-            <button type="button" class="icon-btn" data-action="open-reset" title="Reset progres belajar">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>
-                </svg>
-            </button>
-            <span id="sync-status" class="sync-status hidden" role="status" aria-live="polite" aria-label="Status sinkronisasi" title="Status sinkronisasi" data-state="idle">
-                <span class="sync-status-dot" aria-hidden="true"></span>
-                <span id="sync-status-text" class="sync-status-text">Tersinkron</span>
-            </span>
-            <div class="auth-wrap" id="auth-wrap">
-                <button type="button" class="auth-btn" id="auth-login-btn" data-action="auth-login" aria-label="Masuk dengan Google" title="Masuk dengan Google">
-                    <span class="auth-btn-icon" aria-hidden="true">
-                        <svg class="auth-google-icon" viewBox="0 0 48 48">
-                            <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/>
-                            <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
-                            <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.6 39.6 16.2 44 24 44z"/>
-                            <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/>
-                        </svg>
-                        <span class="auth-spinner"></span>
-                    </span>
-                    <span class="auth-btn-label" id="auth-login-label">Masuk dengan Google</span>
-                </button>
-                <button type="button" class="auth-profile-btn hidden" id="auth-profile-btn" data-action="auth-profile" aria-label="Buka profil" title="Buka profil">
-                    <span class="auth-profile-avatar" id="auth-profile-avatar" aria-hidden="true">?</span>
-                    <span class="auth-profile-name" id="auth-profile-name"></span>
-                </button>
+
+            <div id="app-menu-backdrop" class="app-menu-backdrop hidden" data-action="close-menu" aria-hidden="true"></div>
+            <div id="app-menu" class="app-menu hidden" role="dialog" aria-label="Menu aplikasi" tabindex="-1">
+                <div class="menu-group menu-group--account">
+                    <span class="menu-label">Akun</span>
+                    <div class="auth-wrap" id="auth-wrap">
+                        <button type="button" class="auth-btn" id="auth-login-btn" data-action="auth-login" aria-label="Masuk dengan Google" title="Masuk dengan Google">
+                            <span class="auth-btn-icon" aria-hidden="true">
+                                <svg class="auth-google-icon" viewBox="0 0 48 48">
+                                    <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/>
+                                    <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+                                    <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.6 39.6 16.2 44 24 44z"/>
+                                    <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/>
+                                </svg>
+                                <span class="auth-spinner"></span>
+                            </span>
+                            <span class="auth-btn-label" id="auth-login-label">Masuk dengan Google</span>
+                        </button>
+                        <button type="button" class="auth-profile-btn hidden" id="auth-profile-btn" data-action="auth-profile" aria-label="Buka profil" title="Buka profil">
+                            <span class="auth-profile-avatar" id="auth-profile-avatar" aria-hidden="true">?</span>
+                            <span class="auth-profile-copy">
+                                <span class="auth-profile-name" id="auth-profile-name"></span>
+                                <small class="auth-profile-hint">Buka profil</small>
+                            </span>
+                            <span class="menu-row-chevron" aria-hidden="true">›</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="menu-group menu-group--status">
+                    <span class="menu-label">Status</span>
+                    <div class="streak-wrap menu-streak">
+                        <button type="button" class="streak-btn" id="streak-btn" data-action="toggle-streak" aria-expanded="false" aria-controls="streak-panel" aria-label="Streak 0 hari, belum aktif hari ini. Klik untuk lihat detail." title="Streak harian">
+                            <span class="menu-row-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M12 2.5c.8 3.2-1.8 4.5-1.8 6.9 0 1.4 1 2.4 2.3 2.4 1.4 0 2.4-1.1 2.4-2.6 0-.4-.1-.8-.2-1.2 2 1.5 3.6 3.9 3.6 6.7a6.3 6.3 0 0 1-12.6 0c0-4 2.7-6.4 4.3-8.8.8-1.2 1.4-2.2 2-3.4Z"/>
+                                </svg>
+                            </span>
+                            <span class="menu-row-copy">
+                                <b>Streak harian</b>
+                                <small>Lihat 7 hari terakhir</small>
+                            </span>
+                            <span id="streak-count" class="streak-count">0</span>
+                        </button>
+                        <div id="streak-panel" class="streak-panel hidden" role="dialog" aria-label="Detail streak harian"></div>
+                    </div>
+                    <div class="menu-status-row menu-xp-row">
+                        <span class="menu-row-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="m12 3 2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3Z"/>
+                            </svg>
+                        </span>
+                        <span class="menu-row-copy">
+                            <b>XP Level</b>
+                            <small id="menu-xp-level">Level 1 · Pemula</small>
+                        </span>
+                        <strong id="menu-xp-value" class="menu-row-value">0 XP</strong>
+                    </div>
+                    <div id="sync-status" class="sync-status hidden" role="status" aria-live="polite" aria-label="Status sinkronisasi" title="Status sinkronisasi" data-state="idle">
+                        <span class="menu-row-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M7 18h10a4 4 0 0 0 .6-7.9A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18Z"/><path d="m9.5 13 1.8 1.8 3.4-3.6"/>
+                            </svg>
+                        </span>
+                        <span class="menu-row-copy">
+                            <b>Status sinkron</b>
+                            <small id="sync-status-text" class="sync-status-text">Tersinkron</small>
+                        </span>
+                        <span class="sync-status-dot" aria-hidden="true"></span>
+                    </div>
+                </div>
+
+                <div class="menu-group menu-group--nav">
+                    <span class="menu-label">Navigasi</span>
+                    <button type="button" class="menu-item" data-action="home">
+                        <span class="menu-row-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>
+                            </svg>
+                        </span>
+                        <span>Menu utama</span>
+                    </button>
+                    <button type="button" class="menu-item" data-action="show-materi-menu">
+                        <span class="menu-row-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 20.5Z"/>
+                            </svg>
+                        </span>
+                        <span>Buku materi</span>
+                    </button>
+                    <button type="button" class="menu-item" data-action="show-quiz-menu">
+                        <span class="menu-row-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="3" y="7" width="18" height="11" rx="4"/><path d="M8 10v4"/><path d="M6 12h4"/><circle cx="15.5" cy="11" r=".9" fill="currentColor" stroke="none"/><circle cx="17.8" cy="13.2" r=".9" fill="currentColor" stroke="none"/>
+                            </svg>
+                        </span>
+                        <span>Arcade kuis</span>
+                    </button>
+                    <button type="button" class="menu-item leaderboard-topbar-btn" data-action="open-leaderboard" aria-label="Buka papan peringkat" title="Papan peringkat">
+                        <span class="menu-row-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v2a3 3 0 0 0 3 3"/><path d="M17 6h3v2a3 3 0 0 1-3 3"/>
+                            </svg>
+                        </span>
+                        <span>Papan peringkat</span>
+                    </button>
+                    <button type="button" class="menu-item shop-topbar-btn" data-action="open-shop" aria-label="Buka Toko Koin" title="Toko Koin">
+                        <span class="menu-row-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v9"/><path d="M14.8 9.4c-.6-.8-1.6-1.2-2.8-1.2-1.6 0-2.7.7-2.7 1.9 0 1.1.8 1.6 2.7 2 1.9.4 2.7.9 2.7 2 0 1.2-1.1 1.9-2.7 1.9-1.2 0-2.2-.4-2.8-1.2"/>
+                            </svg>
+                        </span>
+                        <span>Toko Koin</span>
+                    </button>
+                    <button type="button" class="menu-item inventory-topbar-btn" data-action="open-inventory" aria-label="Buka Inventaris" title="Inventaris">
+                        <span class="menu-row-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="M4 8.5 12 13l8-4.5"/><path d="M12 13v7"/>
+                            </svg>
+                        </span>
+                        <span>Inventaris</span>
+                    </button>
+                </div>
+
+                <div class="menu-group menu-group--settings">
+                    <span class="menu-label">Pengaturan</span>
+                    <div class="menu-setting">
+                        <span class="menu-setting-copy">
+                            <b>Furigana</b>
+                            <small>Tampilkan bantuan baca</small>
+                        </span>
+                        <button type="button" class="icon-btn furigana-btn" data-action="toggle-furigana" aria-pressed="true" aria-label="Sembunyikan furigana" title="Sembunyikan furigana">
+                            <span class="furigana-glyph" aria-hidden="true">あ</span>
+                        </button>
+                    </div>
+                    <div class="menu-setting">
+                        <span class="menu-setting-copy">
+                            <b>Suara</b>
+                            <small>Efek suara aplikasi</small>
+                        </span>
+                        <button type="button" class="icon-btn sound-btn" data-action="toggle-sound" aria-pressed="true" aria-label="Matikan suara" title="Matikan suara">
+                            <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M11 5 6.5 9H3v6h3.5L11 19V5Z"/><path d="M15 8.5a5 5 0 0 1 0 7"/><path d="M17.5 6a8.5 8.5 0 0 1 0 12"/>
+                            </svg>
+                            <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M11 5 6.5 9H3v6h3.5L11 19V5Z"/><path d="m16 9 5 6"/><path d="m21 9-5 6"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="menu-setting">
+                        <span class="menu-setting-copy">
+                            <b>Mode gelap</b>
+                            <small>Tema gelap untuk mata</small>
+                        </span>
+                        <button type="button" class="icon-btn theme-btn" data-action="toggle-theme" aria-pressed="false" aria-label="Aktifkan mode gelap" title="Aktifkan mode gelap">
+                            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/>
+                            </svg>
+                            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="menu-group menu-group--utility">
+                    <button type="button" class="menu-item menu-item--danger" data-action="open-reset" aria-label="Reset progres belajar" title="Reset progres belajar">
+                        <span class="menu-row-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>
+                            </svg>
+                        </span>
+                        <span>Reset progres belajar</span>
+                    </button>
+                </div>
+
+                <div id="menu-logout-group" class="menu-group menu-group--logout hidden">
+                    <button type="button" class="menu-item menu-logout-btn" id="menu-logout-btn" data-action="auth-logout" aria-label="Keluar dari akun">
+                        <span class="menu-row-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="m15 16 4-4-4-4"/><path d="M19 12H9"/>
+                            </svg>
+                        </span>
+                        <span>Keluar</span>
+                    </button>
+                </div>
             </div>
         </div>
     </header>
@@ -416,7 +554,7 @@
                 <div>
                     <span class="eyebrow">ランキング · PAPAN PERINGKAT</span>
                     <h1 tabindex="-1">Papan peringkat</h1>
-                    <p class="lead">Bersaing lewat <b>XP Peringkat</b>, terpisah dari XP Level di perangkatmu. Peringkat mingguan direset setiap Senin pukul 00.00 WIB.</p>
+                    <p class="lead">Bersaing lewat <b>XP Peringkat</b>, terpisah dari XP Level di perangkatmu. <b>Liga Mingguan</b> memproses tier dan hadiah setiap Senin pukul 00.00 WIB.</p>
                 </div>
                 <div id="leaderboard-stat" class="screen-stat"></div>
             </div>
@@ -445,7 +583,8 @@
                             <li>Kuis tata bahasa: 10 XP Peringkat per jawaban benar, +20 jika sempurna. Kuis kanji: 12 XP per jawaban benar, +20 jika sempurna. Tantangan harian: 8 XP per jawaban benar, sekali per level tiap hari.</li>
                             <li>Materi baru Bab 1–50: 15 XP Peringkat sekali per bab. Maksimal 10 klaim materi ber-XP per hari. Kuis kana tidak memberi XP Peringkat.</li>
                             <li>Batas harian XP Peringkat: 1.500 per hari (zona Asia/Jakarta, reset 00.00 WIB). Streak tidak memberi bonus XP.</li>
-                            <li>Tier dihitung dari total XP Peringkat sepanjang waktu, dengan urutan Perunggu, Perak, Emas, Safir, hingga Berlian.</li>
+                            <li><b>Liga Mingguan</b>: peserta adalah pengguna ber-username dengan minimal 100 XP Peringkat minggu itu. Satu papan untuk semua peserta; peringkat naik/turun ditentukan <b>min(3, floor(N/2))</b> dari jumlah peserta N. Berlian tidak bisa naik, Perunggu tidak bisa turun, dan jatah tidak digeser.</li>
+                            <li>Hadiah koin liga untuk peringkat 1–3 adalah 100, 60, dan 40 koin, hanya jika papan berisi minimal 4 peserta. Tier dan hadiah diproses setiap Senin 00.00 WIB; hasil liga ditampilkan sekali.</li>
                         </ul>
                     </div>
                 </div>
@@ -457,12 +596,38 @@
                         <div class="my-rank-loading"><span class="rank-spinner rank-spinner--small" aria-hidden="true"></span> Memuat peringkatmu…</div>
                     </div>
                     <div class="rank-rules-card tier-legend">
-                        <span class="micro-label">TIER</span>
-                        <p>Kumpulkan XP Peringkat sepanjang waktu untuk naik tier. Tier tertinggi adalah <span class="tier-badge tier-berlian">Berlian</span>.</p>
-                        <p class="tier-legend-note">Urutan: Perunggu → Perak → Emas → Safir → Berlian. Ambang XP tiap tier ditentukan server.</p>
+                        <span class="micro-label">LIGA MINGGUAN</span>
+                        <p>Tier diperbarui dari hasil Liga Mingguan setiap Senin 00.00 WIB, bukan dari total XP seumur hidup. Tier tertinggi adalah <span class="tier-badge tier-berlian">Berlian</span>.</p>
+                        <p class="tier-legend-note">Urutan: Perunggu → Perak → Emas → Safir → Berlian. Zona naik (hijau, ↑) dan zona turun (merah, ↓) mengikuti jumlah peserta minggu itu.</p>
                     </div>
                 </aside>
             </div>
+        </section>
+
+        <!-- 9. TOKO KOIN -->
+        <section id="shop-screen" class="screen">
+            <div class="screen-head">
+                <button type="button" class="back-link back-link--solid" data-action="home">← Menu utama</button>
+                <div>
+                    <span class="eyebrow">ショップ · TOKO KOIN</span>
+                    <h1 tabindex="-1">Toko Koin</h1>
+                    <p class="lead">Kumpulkan Koin dari XP Peringkat yang benar-benar diberikan server: <b>1 Koin tiap 10 XP Peringkat</b>. Koin tidak bisa dibeli dengan uang dan tidak memengaruhi XP atau hasil kuis.</p>
+                </div>
+            </div>
+            <div id="shop-root" class="economy-root" aria-live="polite"></div>
+        </section>
+
+        <!-- 10. INVENTARIS -->
+        <section id="inventory-screen" class="screen">
+            <div class="screen-head">
+                <button type="button" class="back-link back-link--solid" data-action="home">← Menu utama</button>
+                <div>
+                    <span class="eyebrow">持ち物 · INVENTARIS</span>
+                    <h1 tabindex="-1">Inventaris</h1>
+                    <p class="lead">Pasang atau lepas frame avatar dan tema suasana yang sudah kamu miliki. Perubahan perlengkapan disimpan di server.</p>
+                </div>
+            </div>
+            <div id="inventory-root" class="economy-root" aria-live="polite"></div>
         </section>
     </main>
 
@@ -554,6 +719,13 @@
                     <span class="auth-label">Avatar</span>
                     <div id="profile-avatars" class="auth-avatars" role="group" aria-label="Pilihan avatar"></div>
                 </div>
+                <label class="auth-toggle-field" for="profile-show-google-avatar">
+                    <input id="profile-show-google-avatar" type="checkbox" name="show_google_avatar">
+                    <span class="auth-toggle-copy">
+                        <b>Gunakan foto Google</b>
+                        <small>Jika aktif, foto profil Google tampil di papan peringkat. Jika mati atau foto gagal dimuat, avatar pilihanmu yang ditampilkan.</small>
+                    </span>
+                </label>
                 <p id="profile-form-error" class="auth-error hidden" role="alert"></p>
                 <div class="auth-actions">
                     <button id="profile-submit" type="submit" class="btn btn-primary">Simpan perubahan</button>
@@ -569,7 +741,15 @@
 
 <div id="toast-root" class="toast-root" aria-live="polite"></div>
 <div id="streak-popup" class="streak-popup" role="status" aria-live="polite"></div>
-<div id="tier-up-popup" class="tier-up-popup" role="status" aria-live="polite"></div>
+<div id="league-result-root" class="modal-root hidden" role="dialog" aria-modal="true" aria-labelledby="league-result-title" aria-hidden="true">
+    <div class="modal-backdrop" data-rank-action="close-league-result"></div>
+    <div class="modal-card league-result-card">
+        <div id="league-result-body"></div>
+        <div class="modal-actions">
+            <button id="league-result-close" type="button" class="btn btn-primary" data-rank-action="close-league-result">Mengerti</button>
+        </div>
+    </div>
+</div>
 
 <!-- Urutan pemuatan penting: data dulu, terakhir logika aplikasi -->
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
@@ -599,7 +779,10 @@
 <script defer src="data/soal/bab-46-50.js"></script>
 <script defer src="app.js"></script>
 <script defer src="sync.js"></script>
+<script defer src="avatar.js"></script>
 <script defer src="auth.js"></script>
 <script defer src="rank.js"></script>
+<script defer src="themes.js"></script>
+<script defer src="economy.js"></script>
 </body>
 </html>

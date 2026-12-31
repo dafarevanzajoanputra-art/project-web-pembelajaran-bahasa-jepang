@@ -57,6 +57,8 @@
     function renderSyncStatus() {
         if (typeof document === "undefined") return;
         const box = document.getElementById("sync-status");
+        const alert = state.active && (state.status === "error" || state.status === "offline");
+        if (typeof setMenuSyncAlert === "function") setMenuSyncAlert(alert, state.status);
         if (!box) return;
         if (!state.active || state.status === "idle") {
             box.classList.add("hidden");
@@ -126,7 +128,8 @@
                 current: streak.current,
                 longest: streak.longest,
                 lastActiveDate: streak.lastActiveDate,
-                activeDays: streak.activeDays
+                activeDays: streak.activeDays,
+                frozenDays: streak.frozenDays
             },
             settings: getSettings(),
             settingsAt: globalMeta.settingsAt
@@ -164,7 +167,8 @@
             || streak.current > 0
             || streak.longest > 0
             || streak.lastActiveDate !== null
-            || streak.activeDays.length > 0;
+            || streak.activeDays.length > 0
+            || streak.frozenDays.length > 0;
     }
 
     function refreshUiAfterSnapshot(settings) {
@@ -174,6 +178,7 @@
         if (typeof applyMateriLayout === "function") applyMateriLayout(settings.materiLayout);
         if (typeof renderMain === "function") renderMain();
         if (typeof renderAuthProfileStats === "function") renderAuthProfileStats();
+        if (typeof renderStreak === "function") renderStreak();
     }
 
     function writeLocalSnapshot(raw) {
@@ -245,13 +250,15 @@
         const hasStreak = streak.current > 0
             || streak.longest > 0
             || streak.lastActiveDate !== null
-            || streak.activeDays.length > 0;
+            || streak.activeDays.length > 0
+            || streak.frozenDays.length > 0;
         if (hasStreak) {
             storageWrite(STREAK_KEY, {
                 current: streak.current,
                 longest: streak.longest,
                 lastActiveDate: streak.lastActiveDate,
-                activeDays: streak.activeDays.slice()
+                activeDays: streak.activeDays.slice(),
+                frozenDays: streak.frozenDays.slice()
             });
         } else {
             storageRemove(STREAK_KEY);
@@ -316,6 +323,7 @@
     function refreshLocalUiOnly() {
         if (typeof renderMain === "function") renderMain();
         if (typeof renderAuthProfileStats === "function") renderAuthProfileStats();
+        if (typeof renderStreak === "function") renderStreak();
     }
 
     /* ---------- Retry & backoff ---------- */

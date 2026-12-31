@@ -210,18 +210,22 @@ const NihongoSyncCore = (() => {
         };
     }
 
+    function normalizeDateList(raw) {
+        if (!Array.isArray(raw)) return [];
+        return Array.from(new Set(raw.filter(isValidDateKey))).sort().slice(-STREAK_ACTIVE_DAYS_LIMIT);
+    }
+
     function normalizeStreak(raw) {
         const source = isPlainObject(raw) ? raw : {};
-        const activeDays = Array.isArray(source.activeDays)
-            ? Array.from(new Set(source.activeDays.filter(isValidDateKey))).sort().slice(-STREAK_ACTIVE_DAYS_LIMIT)
-            : [];
+        const activeDays = normalizeDateList(source.activeDays);
         const current = toNonNegInt(source.current);
         return {
             resetAt: normalizeTimestamp(source.resetAt),
             current: current,
             longest: Math.max(toNonNegInt(source.longest), current),
             lastActiveDate: isValidDateKey(source.lastActiveDate) ? source.lastActiveDate : null,
-            activeDays: activeDays
+            activeDays: activeDays,
+            frozenDays: normalizeDateList(source.frozenDays)
         };
     }
 
@@ -271,7 +275,8 @@ const NihongoSyncCore = (() => {
             current: streak.current,
             longest: streak.longest,
             lastActiveDate: streak.lastActiveDate,
-            activeDays: streak.activeDays.slice()
+            activeDays: streak.activeDays.slice(),
+            frozenDays: Array.isArray(streak.frozenDays) ? streak.frozenDays.slice() : []
         };
     }
 
@@ -407,6 +412,9 @@ const NihongoSyncCore = (() => {
             longest: Math.max(local.longest, cloud.longest, current),
             lastActiveDate: lastActiveDate,
             activeDays: Array.from(new Set([...local.activeDays, ...cloud.activeDays]))
+                .sort()
+                .slice(-STREAK_ACTIVE_DAYS_LIMIT),
+            frozenDays: Array.from(new Set([...local.frozenDays, ...cloud.frozenDays]))
                 .sort()
                 .slice(-STREAK_ACTIVE_DAYS_LIMIT)
         };

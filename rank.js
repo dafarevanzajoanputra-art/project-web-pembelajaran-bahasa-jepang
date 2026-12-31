@@ -1,17 +1,20 @@
 "use strict";
 
 /* ============================================================
-   XP PERINGKAT, TIER, PAPAN PERINGKAT & MATERI (TAHAP 4)
+   XP PERINGKAT, LIGA MINGGUAN, PAPAN PERINGKAT & MATERI
+   (TAHAP 4 + TAHAP 5 LIGA MINGGUAN)
    - XP Level tetap dihitung lokal di app.js (tamu & offline).
    - XP Peringkat hanya dicatat server lewat RPC Supabase untuk
      pengguna login. Tidak ada antrean offline.
+   - Tier berasal dari Liga Mingguan server (league_profiles),
+     bukan lagi dari total XP sepanjang waktu.
    - Modul ini aman saat fitur belum tersedia: tamu dan mock tanpa
      .rpc tidak pernah memanggil RPC dan tidak melempar error.
    ============================================================ */
 
 (() => {
     const TIER_ORDER = ["Perunggu", "Perak", "Emas", "Safir", "Berlian"];
-    const TIER_STORAGE_KEY = "nn_rank_tier_v1";
+    const LEAGUE_ZONES = ["naik", "turun", "bertahan_berlian", "bertahan_perunggu"];
     const DAILY_XP_CAP = 1500;
     const DAILY_MATERIAL_LIMIT = 10;
     const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -33,9 +36,15 @@
         countdownTimer: null,
         nextResetAt: 0,
         activeQuiz: null,
-        materialOfflineToastAt: 0
+        materialOfflineToastAt: 0,
+        leagueResult: {
+            checkedFor: null,
+            checkingFor: null,
+            marking: false,
+            data: null,
+            seq: 0
+        }
     };
-    let tierPopupTimer = null;
 
     /* ---------- Helper umum & akses aman ---------- */
 
@@ -148,61 +157,48 @@
         return canonicalTier(value) || TIER_ORDER[0];
     }
 
-    function tierOrdinal(tier) {
-        const index = TIER_ORDER.indexOf(normalizeTier(tier));
-        return index < 0 ? 0 : index;
-    }
-
     function tierBadgeMarkup(tier) {
         const normalized = normalizeTier(tier);
         return `<span class="tier-badge tier-${normalized.toLowerCase()}">${escapeHtml(normalized)}</span>`;
     }
 
-    function readStoredTier() {
-        try {
-            const raw = localStorage.getItem(TIER_STORAGE_KEY);
-            if (!raw) return null;
-            const parsed = JSON.parse(raw);
-            if (!parsed || typeof parsed !== "object") return null;
-            const tier = canonicalTier(parsed.tier);
-            if (!tier || typeof parsed.userId !== "string" || !parsed.userId) return null;
-            return { userId: parsed.userId, tier };
-        } catch (error) {
-            return null;
-        }
+    function normalizeLeagueZone(value) {
+        const raw = String(value == null ? "" : value).trim().toLowerCase();
+        return LEAGUE_ZONES.includes(raw) ? raw : "";
     }
 
-    function writeStoredTier(userId, tier) {
-        try {
-            localStorage.setItem(TIER_STORAGE_KEY, JSON.stringify({ userId, tier }));
-        } catch (error) {
-            // localStorage bisa diblokir; animasi tier hanya dilewati.
+    function leagueZoneMarkup(zone) {
+        const normalized = normalizeLeagueZone(zone);
+        if (normalized === "naik") {
+            return '<span class="league-zone league-zone--up"><span class="league-zone-arrow" aria-hidden="true">&uarr;</span> Naik</span>';
         }
+        if (normalized === "turun") {
+            return '<span class="league-zone league-zone--down"><span class="league-zone-arrow" aria-hidden="true">&darr;</span> Turun</span>';
+        }
+        if (normalized === "bertahan_berlian") {
+            return '<span class="league-zone league-zone--hold">Bertahan di Berlian</span>';
+        }
+        if (normalized === "bertahan_perunggu") {
+            return '<span class="league-zone league-zone--hold">Bertahan di Perunggu</span>';
+        }
+        return "";
     }
 
-    function observeTier(userId, tier, allowTierUp) {
-        const known = canonicalTier(tier);
-        if (!known || !userId) return;
-        const stored = readStoredTier();
-        if (allowTierUp && stored && stored.userId === userId
-            && tierOrdinal(known) > tierOrdinal(stored.tier)) {
-            showTierUpPopup(known);
+    function leagueZoneExplanation(zone) {
+        const normalized = normalizeLeagueZone(zone);
+        if (normalized === "naik") {
+            return "Kamu di zona naik. Pertahankan posisi sampai Senin 00.00 WIB untuk naik satu tier.";
         }
-        writeStoredTier(userId, known);
-    }
-
-    function showTierUpPopup(tier) {
-        const popup = byId("tier-up-popup");
-        if (!popup) return;
-        const normalized = normalizeTier(tier);
-        popup.innerHTML = `<span class="tier-up-spark" aria-hidden="true">✦</span> Naik ke tier ${tierBadgeMarkup(normalized)}!`;
-        popup.classList.remove("is-visible");
-        void popup.offsetWidth;
-        popup.classList.add("is-visible");
-        window.clearTimeout(tierPopupTimer);
-        tierPopupTimer = window.setTimeout(() => {
-            popup.classList.remove("is-visible");
-        }, 3600);
+        if (normalized === "turun") {
+            return "Kamu di zona turun. Naikkan posisi sebelum Senin 00.00 WIB agar tidak turun tier.";
+        }
+        if (normalized === "bertahan_berlian") {
+            return "Bertahan di Berlian: kamu di zona atas, tetapi Berlian adalah tier tertinggi.";
+        }
+        if (normalized === "bertahan_perunggu") {
+            return "Bertahan di Perunggu: kamu di zona bawah, tetapi Perunggu adalah tier terendah.";
+        }
+        return "Posisi aman: tier tetap bila tidak masuk zona naik atau turun.";
     }
 
     /* ---------- RPC & klasifikasi error ---------- */
@@ -331,11 +327,15 @@
             const xp = Number(row[xpKey]);
             if (!Number.isFinite(xp) || xp <= 0) return;
             const peringkat = toRankNumber(row.peringkat);
+            const rawFrame = typeof row.frame_item_id === "string" ? row.frame_item_id.trim() : "";
             rows.push({
                 peringkat: peringkat !== null ? peringkat : index + 1,
                 username,
                 avatar_id: typeof row.avatar_id === "string" ? row.avatar_id : "default",
+                frame_item_id: rawFrame || null,
+                avatar_url: safeAvatarPhotoUrl(row.avatar_url),
                 tier: normalizeTier(row.tier),
+                liga_zona: tab === "weekly" ? normalizeLeagueZone(row.liga_zona) : "",
                 xp: Math.floor(xp)
             });
         });
@@ -344,15 +344,42 @@
     }
 
     function normalizeMyRank(row) {
-        const nextTierRaw = typeof row.tier_berikutnya === "string" ? row.tier_berikutnya.trim() : "";
+        const ligaMingguRaw = typeof row.liga_minggu === "string" ? row.liga_minggu.trim() : "";
         return {
             peringkatMingguIni: toRankNumber(row.peringkat_minggu_ini),
             xpMingguIni: toNonNegativeInt(row.xp_minggu_ini),
             peringkatSepanjangWaktu: toRankNumber(row.peringkat_sepanjang_waktu),
             xpSepanjangWaktu: toNonNegativeInt(row.xp_sepanjang_waktu),
             tier: normalizeTier(row.tier),
-            tierBerikutnya: nextTierRaw || null,
-            xpMenujuTierBerikutnya: toRemainingXp(row.xp_menuju_tier_berikutnya)
+            ligaMinggu: ligaMingguRaw || null,
+            ligaTerdaftar: row.liga_terdaftar === true,
+            ligaJumlahPeserta: toNonNegativeInt(row.liga_jumlah_peserta),
+            ligaMinXp: toNonNegativeInt(row.liga_min_xp) || 100,
+            ligaXpKurang: toNonNegativeInt(row.liga_xp_kurang),
+            ligaNaik: toNonNegativeInt(row.liga_naik),
+            ligaTurun: toNonNegativeInt(row.liga_turun),
+            ligaZona: normalizeLeagueZone(row.liga_zona)
+        };
+    }
+
+    function normalizeLeagueResult(data) {
+        let value = data;
+        if (Array.isArray(value)) value = value.length ? value[0] : null;
+        if (!value || typeof value !== "object") return null;
+        if (value.ada !== true) return null;
+        const minggu = typeof value.minggu === "string" ? value.minggu.trim() : "";
+        if (!minggu) return null;
+        const hasilRaw = String(value.hasil == null ? "" : value.hasil).trim().toLowerCase();
+        const hasil = ["naik", "tetap", "turun"].includes(hasilRaw) ? hasilRaw : "tetap";
+        return {
+            minggu,
+            peringkat: toRankNumber(value.peringkat) || 0,
+            xp: toNonNegativeInt(value.xp),
+            jumlahPeserta: toNonNegativeInt(value.jumlah_peserta),
+            tierSebelum: normalizeTier(value.tier_sebelum),
+            tierSesudah: normalizeTier(value.tier_sesudah),
+            hasil,
+            hadiahKoin: toNonNegativeInt(value.hadiah_koin)
         };
     }
 
@@ -366,6 +393,35 @@
             // Pakai fallback di bawah.
         }
         return "🌸";
+    }
+
+    function safeAvatarPhotoUrl(value) {
+        const raw = typeof value === "string" ? value.trim() : "";
+        if (!raw) return "";
+        if (typeof window !== "undefined" && window.NihongoAvatar
+            && typeof window.NihongoAvatar.isSafePhotoUrl === "function") {
+            return window.NihongoAvatar.isSafePhotoUrl(raw) ? raw : "";
+        }
+        return /^https:\/\/lh3\.googleusercontent\.com\/[A-Za-z0-9._~:/?#@!$&()*+,;=%-]+$/.test(raw) ? raw : "";
+    }
+
+    function renderSharedAvatar(options) {
+        if (typeof window !== "undefined" && window.NihongoAvatar
+            && typeof window.NihongoAvatar.render === "function") {
+            return window.NihongoAvatar.render(options);
+        }
+        return escapeHtml(avatarEmoji(options && options.avatarId));
+    }
+
+    function updateEconomyBalance(payload) {
+        try {
+            if (typeof NihongoEconomy !== "undefined" && NihongoEconomy
+                && typeof NihongoEconomy.setBalanceFromServer === "function") {
+                NihongoEconomy.setBalanceFromServer(payload ? payload.saldo_koin : undefined);
+            }
+        } catch (error) {
+            // Saldo topbar tidak boleh menggagalkan alur XP Peringkat.
+        }
     }
 
     /* ---------- Pesan ramah ---------- */
@@ -673,14 +729,19 @@
             ? response.data
             : {};
         const xp = toNonNegativeInt(payload.xp_diberikan);
+        const koin = toNonNegativeInt(payload.koin_diberikan);
         const totalToday = nullableNumber(payload.total_xp_hari_ini);
         const capReached = payload.batas_tercapai === true
             || (totalToday !== null && totalToday >= DAILY_XP_CAP);
         const alreadyClaimed = payload.sudah_diklaim === true;
         const dailyAlready = payload.harian_sudah_diklaim === true;
+        updateEconomyBalance(payload);
 
         if (xp > 0) {
             let html = `<strong>+${formatXp(xp)} XP Peringkat</strong> dicatat server untuk sesi ini.`;
+            if (koin > 0) {
+                html += ` <span class="ranked-coin-gain">+${formatXp(koin)} Koin</span>`;
+            }
             if (capReached) {
                 html += ` Batas harian ${formatXp(DAILY_XP_CAP)} XP Peringkat sudah tercapai; klaim berikutnya menunggu besok (00.00 WIB).`;
             } else if (totalToday !== null) {
@@ -700,7 +761,7 @@
         }
 
         invalidateLeaderboards();
-        requestMyRank({ allowTierUp: xp > 0 });
+        requestMyRank();
     }
 
     async function onQuizEnd(details) {
@@ -768,18 +829,20 @@
                 ? response.data
                 : {};
             const xp = toNonNegativeInt(payload.xp_diberikan);
+            const koin = toNonNegativeInt(payload.koin_diberikan);
             const totalToday = nullableNumber(payload.total_xp_hari_ini);
             const capReached = payload.batas_tercapai === true
                 || (totalToday !== null && totalToday >= DAILY_XP_CAP);
             const alreadyClaimed = payload.sudah_diklaim === true;
             const materialLimit = payload.batas_materi_harian === true;
+            updateEconomyBalance(payload);
 
             if (xp > 0) {
-                if (capReached) {
-                    notify(`+${formatXp(xp)} XP Peringkat dari materi Bab ${bab}. Batas harian ${formatXp(DAILY_XP_CAP)} XP Peringkat tercapai.`, "info");
-                } else {
-                    notify(`+${formatXp(xp)} XP Peringkat dari materi Bab ${bab}.`, "success");
-                }
+                let message = capReached
+                    ? `+${formatXp(xp)} XP Peringkat dari materi Bab ${bab}. Batas harian ${formatXp(DAILY_XP_CAP)} XP Peringkat tercapai.`
+                    : `+${formatXp(xp)} XP Peringkat dari materi Bab ${bab}.`;
+                if (koin > 0) message += ` Kamu juga mendapat +${formatXp(koin)} Koin.`;
+                notify(message, capReached ? "info" : "success");
             } else if (alreadyClaimed) {
                 notify(`XP Peringkat materi Bab ${bab} sudah pernah diklaim.`, "info");
             } else if (materialLimit) {
@@ -789,9 +852,176 @@
             }
 
             invalidateLeaderboards();
-            requestMyRank({ allowTierUp: xp > 0 });
+            requestMyRank();
         }).catch(() => {
             notifyMaterialOffline("XP Peringkat materi tidak tercatat karena kendala koneksi. Materi tetap terbaca normal.");
+        });
+    }
+
+    /* ---------- Hasil Liga Mingguan (sekali lihat) ---------- */
+
+    function formatLeagueWeekLabel(week) {
+        const date = new Date(`${week}T00:00:00+07:00`);
+        if (Number.isNaN(date.getTime())) return week;
+        try {
+            return new Intl.DateTimeFormat("id-ID", {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+                timeZone: "Asia/Jakarta"
+            }).format(date);
+        } catch (error) {
+            return week;
+        }
+    }
+
+    function resetLeagueResultState() {
+        state.leagueResult.seq += 1;
+        state.leagueResult.checkedFor = null;
+        state.leagueResult.checkingFor = null;
+        state.leagueResult.marking = false;
+        state.leagueResult.data = null;
+        hideLeagueResultModal();
+    }
+
+    function hideLeagueResultModal() {
+        const root = byId("league-result-root");
+        if (!root) return;
+        root.classList.remove("is-open");
+        root.classList.add("hidden");
+        root.setAttribute("aria-hidden", "true");
+        document.body.classList.remove("modal-open");
+    }
+
+    function renderLeagueResultModal(payload) {
+        const root = byId("league-result-root");
+        const body = byId("league-result-body");
+        if (!root || !body) return;
+        const tierBefore = payload.tierSebelum;
+        const tierAfter = payload.tierSesudah;
+        let titleHtml;
+        if (payload.hasil === "naik") {
+            titleHtml = `Naik ke ${tierBadgeMarkup(tierAfter)}!`;
+        } else if (payload.hasil === "turun") {
+            titleHtml = `Turun ke ${tierBadgeMarkup(tierAfter)}`;
+        } else {
+            titleHtml = `Tetap di ${tierBadgeMarkup(tierAfter)}`;
+        }
+        const hasilLabel = payload.hasil === "naik" ? "Naik" : (payload.hasil === "turun" ? "Turun" : "Tetap");
+        const tierChange = payload.hasil === "tetap"
+            ? ""
+            : ` <small>(${escapeHtml(tierBefore)} &rarr; ${escapeHtml(tierAfter)})</small>`;
+        const rewardHtml = payload.hadiahKoin > 0
+            ? `<strong>+${formatXp(payload.hadiahKoin)} Koin</strong>`
+            : "0 Koin";
+        body.innerHTML = `
+            <span class="eyebrow">HASIL LIGA MINGGUAN</span>
+            <h2 id="league-result-title" class="league-result-title">${titleHtml}</h2>
+            <p class="league-result-week">Minggu ${escapeHtml(formatLeagueWeekLabel(payload.minggu))}</p>
+            <dl class="league-result-stats">
+                <div class="league-result-stat">
+                    <dt>Peringkat</dt>
+                    <dd>#${formatXp(payload.peringkat)} <small>dari ${formatXp(payload.jumlahPeserta)} peserta</small></dd>
+                </div>
+                <div class="league-result-stat">
+                    <dt>XP Peringkat</dt>
+                    <dd>${formatXp(payload.xp)} XP</dd>
+                </div>
+                <div class="league-result-stat">
+                    <dt>Hasil</dt>
+                    <dd>${hasilLabel}${tierChange}</dd>
+                </div>
+                <div class="league-result-stat">
+                    <dt>Hadiah koin</dt>
+                    <dd>${rewardHtml}</dd>
+                </div>
+            </dl>
+            <p class="league-result-note">Hasil ini hanya ditampilkan sekali. Riwayat hasil dan hadiah koin tetap tersimpan.</p>
+        `;
+        root.classList.remove("hidden");
+        root.setAttribute("aria-hidden", "false");
+        void root.offsetWidth;
+        root.classList.add("is-open");
+        document.body.classList.add("modal-open");
+        const closeBtn = byId("league-result-close");
+        if (closeBtn) closeBtn.focus({ preventScroll: true });
+    }
+
+    function callResultRpc(fnName, args) {
+        return callRpc(fnName, args);
+    }
+
+    function maybeCheckLeagueResult(options = {}) {
+        const force = Boolean(options && options.force);
+        const user = getSessionUser();
+        if (!user || !hasRpcFunction()) return Promise.resolve(null);
+        if (!force && state.leagueResult.checkedFor === user.id) {
+            return Promise.resolve(state.leagueResult.data);
+        }
+        if (!force && state.leagueResult.checkingFor === user.id) return Promise.resolve(null);
+        if (state.leagueResult.data && !force) return Promise.resolve(state.leagueResult.data);
+
+        const userId = user.id;
+        const seq = ++state.leagueResult.seq;
+        state.leagueResult.checkingFor = userId;
+
+        return callResultRpc("get_my_league_result", {}).then(response => {
+            if (seq !== state.leagueResult.seq) return null;
+            state.leagueResult.checkingFor = null;
+            const current = getSessionUser();
+            if (!current || current.id !== userId) return null;
+            state.leagueResult.checkedFor = userId;
+
+            if (response && response.error) {
+                const kind = classifyRpcError(response.error);
+                if (kind === "auth") expireAuthSafely();
+                return null;
+            }
+            const payload = normalizeLeagueResult(response ? response.data : null);
+            if (!payload) return null;
+            state.leagueResult.data = payload;
+            renderLeagueResultModal(payload);
+            return payload;
+        }).catch(() => {
+            if (seq !== state.leagueResult.seq) return null;
+            state.leagueResult.checkingFor = null;
+            const current = getSessionUser();
+            if (current && current.id === userId) state.leagueResult.checkedFor = userId;
+            return null;
+        });
+    }
+
+    function closeLeagueResultModal() {
+        const payload = state.leagueResult.data;
+        hideLeagueResultModal();
+        state.leagueResult.data = null;
+        const user = getSessionUser();
+        if (!payload || !user || !hasRpcFunction() || state.leagueResult.marking) return;
+        const userId = user.id;
+        state.leagueResult.marking = true;
+        callResultRpc("mark_league_result_seen", { p_week_start: payload.minggu }).then(response => {
+            state.leagueResult.marking = false;
+            const current = getSessionUser();
+            if (!current || current.id !== userId) return;
+            if (response && response.error) {
+                const kind = classifyRpcError(response.error);
+                if (kind === "auth") expireAuthSafely();
+                return;
+            }
+            try {
+                if (typeof NihongoEconomy !== "undefined" && NihongoEconomy
+                    && typeof NihongoEconomy.refresh === "function") {
+                    NihongoEconomy.refresh();
+                }
+            } catch (error) {
+                // Saldo topbar tidak boleh menggagalkan penutupan hasil liga.
+            }
+            requestMyRank();
+            if (state.screenActive) {
+                loadLeaderboardTab(state.activeTab, { force: true });
+            }
+        }).catch(() => {
+            state.leagueResult.marking = false;
         });
     }
 
@@ -847,7 +1077,9 @@
         }
         renderLeaderboard();
         loadLeaderboardTab(state.activeTab, { force: true });
-        requestMyRank({ allowTierUp: false });
+        requestMyRank();
+        state.leagueResult.checkedFor = null;
+        maybeCheckLeagueResult({ force: true });
     }
 
     function tickCountdown() {
@@ -877,8 +1109,7 @@
         }
     }
 
-    function requestMyRank(options = {}) {
-        const allowTierUp = Boolean(options && options.allowTierUp);
+    function requestMyRank() {
         const user = getSessionUser();
         const seq = ++state.myRankSeq;
 
@@ -936,7 +1167,6 @@
                 return null;
             }
 
-            observeTier(userId, data.tier, allowTierUp);
             state.myRank = { status: "ready", data, errorKind: "", userId, refreshing: false };
             renderMyRankViews();
             return data;
@@ -1020,7 +1250,8 @@
             return;
         }
         loadLeaderboardTab(state.activeTab, { force: true });
-        requestMyRank({ allowTierUp: false });
+        requestMyRank();
+        maybeCheckLeagueResult({ force: true });
     }
 
     function setActiveLeaderboardTab(tab) {
@@ -1091,6 +1322,24 @@
         return "";
     }
 
+    function renderMyLeagueStatus(data, username) {
+        if (data.ligaTerdaftar) {
+            const zoneBadge = leagueZoneMarkup(data.ligaZona);
+            const zoneText = escapeHtml(leagueZoneExplanation(data.ligaZona));
+            const naikTurun = data.ligaNaik > 0
+                ? `Naik ${formatXp(data.ligaNaik)} / turun ${formatXp(data.ligaTurun)} teratas`
+                : "Zona naik/turun belum aktif";
+            return `<div class="my-rank-league">
+                <p class="my-rank-league-head">Peserta Liga Mingguan <small>${formatXp(data.ligaJumlahPeserta)} peserta &middot; ${naikTurun}</small></p>
+                <p class="my-rank-league-note">${zoneBadge ? `${zoneBadge} ` : ""}${zoneText}</p>
+            </div>`;
+        }
+        if (!username) {
+            return `<p class="my-rank-league my-rank-league--hint">Atur username dulu untuk ikut Liga Mingguan minggu ini.</p>`;
+        }
+        return `<p class="my-rank-league my-rank-league--hint">Kumpulkan <b>${formatXp(data.ligaXpKurang)}</b> XP lagi untuk ikut liga minggu ini.</p>`;
+    }
+
     function renderMyRankCard() {
         const el = byId("my-rank-card");
         if (!el) return;
@@ -1107,15 +1356,6 @@
         const username = getProfileUsername();
         if (rank.data && rank.userId === user.id) {
             const data = rank.data;
-            const nextTier = data.tierBerikutnya;
-            let nextText;
-            if (nextTier && data.xpMenujuTierBerikutnya !== null) {
-                nextText = `Butuh ${formatXp(data.xpMenujuTierBerikutnya)} XP Peringkat lagi menuju tier ${escapeHtml(nextTier)}.`;
-            } else if (!nextTier) {
-                nextText = "Kamu sudah berada di tier tertinggi.";
-            } else {
-                nextText = `Tier berikutnya: ${escapeHtml(nextTier)}.`;
-            }
             el.innerHTML = `${header}
                 <div class="my-rank-tier">${tierBadgeMarkup(data.tier)}</div>
                 <dl class="my-rank-stats">
@@ -1128,7 +1368,7 @@
                         <dd>${formatRankNumber(data.peringkatSepanjangWaktu)} <small>${formatXp(data.xpSepanjangWaktu)} XP</small></dd>
                     </div>
                 </dl>
-                <p class="my-rank-next">${nextText}</p>
+                ${renderMyLeagueStatus(data, username)}
                 ${rankHintHtml(data, username)}`;
             return;
         }
@@ -1161,18 +1401,9 @@
 
         if (rank.data && rank.userId === user.id) {
             const data = rank.data;
-            const nextTier = data.tierBerikutnya;
-            let progressText;
-            if (nextTier && data.xpMenujuTierBerikutnya !== null) {
-                progressText = `Butuh <b>${formatXp(data.xpMenujuTierBerikutnya)} XP Peringkat</b> lagi menuju tier ${escapeHtml(nextTier)}.`;
-            } else if (!nextTier) {
-                progressText = "Kamu sudah berada di tier tertinggi (Berlian).";
-            } else {
-                progressText = `Tier berikutnya: ${escapeHtml(nextTier)}.`;
-            }
             el.innerHTML = `${head}${tierBadgeMarkup(data.tier)}</div>
-                <p class="profile-rank-total"><b>${formatXp(data.xpSepanjangWaktu)} XP Peringkat</b> sepanjang waktu · Peringkat ${formatRankNumber(data.peringkatSepanjangWaktu)}</p>
-                <p class="profile-rank-next">${progressText}</p>`;
+                <p class="profile-rank-total"><b>${formatXp(data.xpSepanjangWaktu)} XP Peringkat</b> sepanjang waktu &middot; Peringkat ${formatRankNumber(data.peringkatSepanjangWaktu)}</p>
+                <p class="profile-rank-next">Tier Liga Mingguan diperbarui setiap Senin 00.00 WIB.</p>`;
             return;
         }
 
@@ -1211,11 +1442,17 @@
     }
 
     function emptyBoardHtml(tab) {
-        const period = tab === "weekly" ? "minggu ini" : "sepanjang waktu";
+        if (tab === "weekly") {
+            return `<div class="empty-state rank-state rank-state--empty">
+                <span class="empty-jp" aria-hidden="true">空</span>
+                <h3>Belum ada peserta liga minggu ini</h3>
+                <p>Liga Mingguan butuh username dan minimal 100 XP Peringkat minggu ini. Selesaikan kuis atau baca materi baru untuk menjadi peserta pertama!</p>
+            </div>`;
+        }
         return `<div class="empty-state rank-state rank-state--empty">
             <span class="empty-jp" aria-hidden="true">空</span>
             <h3>Belum ada pengguna di papan peringkat</h3>
-            <p>Belum ada XP Peringkat ${period} yang tercatat. Selesaikan kuis atau baca materi baru untuk menjadi yang pertama!</p>
+            <p>Belum ada XP Peringkat sepanjang waktu yang tercatat. Selesaikan kuis atau baca materi baru untuk menjadi yang pertama!</p>
         </div>`;
     }
 
@@ -1241,13 +1478,30 @@
         const ownUsername = getProfileUsername().toLowerCase();
         return rows.map(row => {
             const isOwn = Boolean(ownUsername) && row.username.toLowerCase() === ownUsername;
-            return `<div class="leaderboard-row${isOwn ? " is-own" : ""}" role="listitem"${isOwn ? ' aria-current="true"' : ""} data-rank-row>
+            const frameId = typeof row.frame_item_id === "string"
+                && window.NihongoAvatar && typeof window.NihongoAvatar.isFrame === "function"
+                && window.NihongoAvatar.isFrame(row.frame_item_id)
+                ? row.frame_item_id
+                : null;
+            const photoUrl = safeAvatarPhotoUrl(row.avatar_url);
+            const avatarHtml = renderSharedAvatar({
+                avatarId: row.avatar_id,
+                frameId: frameId,
+                photoUrl: photoUrl,
+                showGoogleAvatar: Boolean(photoUrl),
+                size: "fill"
+            });
+            const zone = normalizeLeagueZone(row.liga_zona);
+            const zoneRowClass = zone === "naik" ? " is-zone-up" : (zone === "turun" ? " is-zone-down" : "");
+            const zoneHtml = leagueZoneMarkup(zone);
+            return `<div class="leaderboard-row${isOwn ? " is-own" : ""}${zoneRowClass}" role="listitem"${isOwn ? ' aria-current="true"' : ""} data-rank-row>
                 <span class="rank-position">#${formatXp(row.peringkat)}</span>
-                <span class="rank-avatar" aria-hidden="true">${escapeHtml(avatarEmoji(row.avatar_id))}</span>
+                <span class="rank-avatar" aria-hidden="true">${avatarHtml}</span>
                 <span class="rank-user">
                     <span class="rank-name">@${escapeHtml(row.username)}</span>
                     ${tierBadgeMarkup(row.tier)}
                     ${isOwn ? '<span class="rank-you">Kamu</span>' : ""}
+                    ${zoneHtml}
                 </span>
                 <span class="rank-xp"><strong>${formatXp(row.xp)}</strong> XP</span>
             </div>`;
@@ -1333,6 +1587,7 @@
         state.boards.weekly = { status: "idle", rows: [], errorKind: "" };
         state.boards.alltime = { status: "idle", rows: [], errorKind: "" };
         state.myRank = { status: "guest", data: null, errorKind: "", userId: null, refreshing: false };
+        resetLeagueResultState();
         if (state.activeQuiz && state.activeQuiz.status !== "guest" && state.activeQuiz.status !== "nonranked") {
             state.activeQuiz.status = "auth_lost";
             state.activeQuiz.sessionId = null;
@@ -1343,11 +1598,13 @@
 
     function onProfileLoaded() {
         if (state.screenActive) renderLeaderboard();
+        maybeCheckLeagueResult();
     }
 
     function onProfileRender() {
         if (getSessionUser()) {
-            requestMyRank({ allowTierUp: false });
+            requestMyRank();
+            maybeCheckLeagueResult({ force: true });
         } else {
             renderProfileRank();
         }
@@ -1364,11 +1621,14 @@
                 break;
             case "retry-my-rank":
                 safePlaySfx("click");
-                requestMyRank({ allowTierUp: false });
+                requestMyRank();
                 break;
             case "retry-profile-rank":
                 safePlaySfx("click");
-                requestMyRank({ allowTierUp: false });
+                requestMyRank();
+                break;
+            case "close-league-result":
+                closeLeagueResultModal();
                 break;
             default:
                 break;
@@ -1395,11 +1655,29 @@
     }
 
     document.addEventListener("click", handleRankClick);
+    document.addEventListener("keydown", event => {
+        if (event.key !== "Escape") return;
+        const root = byId("league-result-root");
+        if (root && root.classList.contains("is-open")) {
+            closeLeagueResultModal();
+        }
+    });
+
+    try {
+        // Cache tier Tahap 4 sudah tidak dipakai; bersihkan sisa lama di perangkat.
+        localStorage.removeItem("nn_rank_tier_v1");
+    } catch (error) {
+        // localStorage bisa diblokir; pembersihan cache bersifat opsional.
+    }
 
     if (byId("leaderboard-screen") && byId("leaderboard-screen").classList.contains("is-active")) {
         state.screenActive = true;
         startCountdown();
         enterLeaderboard();
+    } else if (getSessionUser()) {
+        // Cek hasil liga saat aplikasi dimuat. Bila sesi/profil baru siap
+        // setelah modul ini dieksekusi, onProfileLoaded yang memanggilnya.
+        maybeCheckLeagueResult();
     }
 
     window.NihongoRank = {

@@ -57,6 +57,7 @@ function createAuthFormState() {
     return {
         username: "",
         avatar: "default",
+        showGoogleAvatar: false,
         status: "idle",
         message: AUTH_USERNAME_HINT,
         checkedUsername: "",
@@ -79,6 +80,92 @@ function getAuthConfig() {
 
 function getAuthAvatar(id) {
     return AUTH_AVATARS.find(avatar => avatar.id === id) || AUTH_AVATARS[0];
+}
+
+function getSelfAvatarExtras() {
+    try {
+        if (typeof NihongoEconomy !== "undefined" && NihongoEconomy
+            && typeof NihongoEconomy.getSelfAvatarExtras === "function") {
+            const extras = NihongoEconomy.getSelfAvatarExtras();
+            if (extras && typeof extras === "object") {
+                return {
+                    frameItemId: typeof extras.frameItemId === "string" ? extras.frameItemId : null,
+                    photoUrl: typeof extras.photoUrl === "string" ? extras.photoUrl : ""
+                };
+            }
+        }
+    } catch (error) {
+        // Pakai avatar emoji tanpa frame/foto.
+    }
+    return { frameItemId: null, photoUrl: "" };
+}
+
+function renderAvatarInto(element, avatarId, showPhoto) {
+    if (!element) return;
+    const preset = getAuthAvatar(avatarId);
+    const extras = getSelfAvatarExtras();
+    if (typeof window !== "undefined" && window.NihongoAvatar
+        && typeof window.NihongoAvatar.render === "function") {
+        element.innerHTML = window.NihongoAvatar.render({
+            avatarId: preset.id,
+            frameId: extras.frameItemId,
+            photoUrl: showPhoto ? extras.photoUrl : "",
+            showGoogleAvatar: Boolean(showPhoto),
+            size: "fill",
+            className: "auth-avatar-embed"
+        });
+        return;
+    }
+    element.textContent = preset.emoji;
+}
+
+function syncShowGoogleCheckbox() {
+    const toggle = byId("profile-show-google-avatar");
+    if (toggle) toggle.checked = Boolean(authFormState.profile.showGoogleAvatar);
+}
+
+function refreshAuthAvatars() {
+    const user = authState.session && authState.session.user ? authState.session.user : null;
+    const profile = authState.profile;
+    if (user && profile) {
+        const showPhoto = profile.show_google_avatar === true;
+        renderAvatarInto(byId("auth-profile-avatar"), profile.avatar_id, showPhoto);
+        renderAvatarInto(byId("profile-avatar"), profile.avatar_id, showPhoto);
+    }
+    syncShowGoogleCheckbox();
+}
+
+function notifyEconomyAuthChanged() {
+    if (typeof NihongoEconomy !== "undefined" && NihongoEconomy
+        && typeof NihongoEconomy.onAuthChanged === "function") {
+        try {
+            NihongoEconomy.onAuthChanged();
+        } catch (error) {
+            // Ekonomi gagal disinkronkan tidak boleh memblokir login.
+        }
+    }
+}
+
+function notifyEconomyAuthSignedOut() {
+    if (typeof NihongoEconomy !== "undefined" && NihongoEconomy
+        && typeof NihongoEconomy.onAuthSignedOut === "function") {
+        try {
+            NihongoEconomy.onAuthSignedOut();
+        } catch (error) {
+            // Abaikan.
+        }
+    }
+}
+
+function notifyEconomyProfileUpdated() {
+    if (typeof NihongoEconomy !== "undefined" && NihongoEconomy
+        && typeof NihongoEconomy.onProfileUpdated === "function") {
+        try {
+            NihongoEconomy.onProfileUpdated();
+        } catch (error) {
+            // Abaikan.
+        }
+    }
 }
 
 function getAuthUsernameInput(scope) {
@@ -132,6 +219,8 @@ function renderAuthArea() {
 
     const loginLabel = byId("auth-login-label");
     const signedIn = Boolean(authState.session && authState.session.user);
+    const logoutGroup = byId("menu-logout-group");
+    if (logoutGroup) logoutGroup.classList.toggle("hidden", !signedIn);
 
     if (!authState.ready) {
         loginBtn.classList.remove("hidden");
@@ -169,8 +258,7 @@ function renderAuthArea() {
     const name = byId("auth-profile-name");
 
     if (authState.profile) {
-        const preset = getAuthAvatar(authState.profile.avatar_id);
-        if (avatar) avatar.textContent = preset.emoji;
+        renderAvatarInto(avatar, authState.profile.avatar_id, authState.profile.show_google_avatar === true);
         if (name) name.textContent = `@${authState.profile.username}`;
         profileBtn.setAttribute("aria-label", `Buka profil @${authState.profile.username}`);
         profileBtn.title = `Profil @${authState.profile.username}`;
@@ -216,7 +304,17 @@ function focusAuthTrigger() {
     const target = authState.session && authState.session.user
         ? byId("auth-profile-btn")
         : byId("auth-login-btn");
-    if (target) target.focus({ preventScroll: true });
+    const menuOpen = typeof isAppMenuOpen === "function" && isAppMenuOpen();
+    if (target && menuOpen) {
+        target.focus({ preventScroll: true });
+        return;
+    }
+    const fallback = byId("menu-toggle-btn");
+    if (fallback) {
+        fallback.focus({ preventScroll: true });
+    } else if (target) {
+        target.focus({ preventScroll: true });
+    }
 }
 
 function openAuthOnboarding() {
@@ -338,13 +436,13 @@ function renderAuthProfile() {
     view.classList.remove("hidden");
 
     const profile = authState.profile;
-    const preset = getAuthAvatar(profile.avatar_id);
     const avatarEl = byId("profile-avatar");
-    if (avatarEl) avatarEl.textContent = preset.emoji;
+    renderAvatarInto(avatarEl, profile.avatar_id, profile.show_google_avatar === true);
     const usernameEl = byId("profile-username");
     if (usernameEl) usernameEl.textContent = `@${profile.username}`;
     const input = byId("profile-username-input");
     if (input) input.value = authFormState.profile.username;
+    syncShowGoogleCheckbox();
 
     renderAuthAvatarPicker("profile");
     renderAuthUsernameStatus("profile");
@@ -463,8 +561,7 @@ function handleAuthAvatarPick(trigger) {
         });
     }
     if (scope === "profile") {
-        const avatarEl = byId("profile-avatar");
-        if (avatarEl) avatarEl.textContent = avatar.emoji;
+        renderAvatarInto(byId("profile-avatar"), avatar.id, Boolean(authFormState.profile.showGoogleAvatar));
     }
 }
 
@@ -508,10 +605,12 @@ function syncAuthProfileForm() {
         ...createAuthFormState(),
         username: username,
         avatar: profile ? getAuthAvatar(profile.avatar_id).id : "default",
+        showGoogleAvatar: Boolean(profile && profile.show_google_avatar === true),
         status: username ? "ok" : "idle",
         message: username ? "Username kamu saat ini." : AUTH_USERNAME_HINT,
         checkedUsername: username
     };
+    syncShowGoogleCheckbox();
 }
 
 function handleAuthUsernameInput(scope) {
@@ -672,7 +771,13 @@ async function handleAuthUsernameSubmit(scope, event) {
     const user = authState.session.user;
     const username = state.username;
     const avatar = getAuthAvatar(state.avatar).id;
-    const localProfile = { id: user.id, username: username, avatar_id: avatar };
+    const showGoogleAvatar = scope === "profile" && Boolean(state.showGoogleAvatar);
+    const localProfile = {
+        id: user.id,
+        username: username,
+        avatar_id: avatar,
+        show_google_avatar: showGoogleAvatar
+    };
 
     setAuthSaving(scope, true);
     let result = null;
@@ -680,15 +785,15 @@ async function handleAuthUsernameSubmit(scope, event) {
         if (scope === "onboarding") {
             result = await authState.client
                 .from("profiles")
-                .insert(localProfile)
+                .insert({ id: user.id, username: username, avatar_id: avatar })
                 .select("id, username, avatar_id")
                 .single();
         } else {
             result = await authState.client
                 .from("profiles")
-                .update({ username: username, avatar_id: avatar })
+                .update({ username: username, avatar_id: avatar, show_google_avatar: showGoogleAvatar })
                 .eq("id", user.id)
-                .select("id, username, avatar_id")
+                .select("id, username, avatar_id, show_google_avatar")
                 .single();
         }
     } catch (errorCaught) {
@@ -706,7 +811,17 @@ async function handleAuthUsernameSubmit(scope, event) {
         return;
     }
 
-    const savedProfile = result.data && result.data.id ? result.data : localProfile;
+    const savedRaw = result.data && result.data.id ? result.data : null;
+    const savedProfile = savedRaw
+        ? {
+            id: savedRaw.id,
+            username: savedRaw.username,
+            avatar_id: savedRaw.avatar_id,
+            show_google_avatar: savedRaw.show_google_avatar === undefined
+                ? showGoogleAvatar
+                : savedRaw.show_google_avatar === true
+        }
+        : { ...localProfile };
     authState.profile = savedProfile;
     authState.profileLoaded = true;
     authState.profileError = null;
@@ -719,6 +834,7 @@ async function handleAuthUsernameSubmit(scope, event) {
         closeAuthOnboarding({ restoreFocus: false });
         renderAuthArea();
         focusAuthTrigger();
+        notifyEconomyProfileUpdated();
         showToast(`Profil dibuat. Selamat datang, @${savedProfile.username}!`, "success");
         return;
     }
@@ -730,6 +846,7 @@ async function handleAuthUsernameSubmit(scope, event) {
     profileForm.status = "ok";
     profileForm.message = "Perubahan tersimpan.";
     renderAuthUsernameStatus("profile");
+    notifyEconomyProfileUpdated();
     showToast("Profil berhasil diperbarui.", "success");
 }
 
@@ -750,7 +867,7 @@ async function loadAuthProfile() {
     try {
         result = await authState.client
             .from("profiles")
-            .select("id, username, avatar_id")
+            .select("id, username, avatar_id, show_google_avatar")
             .eq("id", user.id)
             .maybeSingle();
     } catch (errorCaught) {
@@ -774,12 +891,19 @@ async function loadAuthProfile() {
         return;
     }
 
-    authState.profile = result.data || null;
+    const loadedProfile = result.data || null;
+    authState.profile = loadedProfile
+        ? {
+            ...loadedProfile,
+            show_google_avatar: loadedProfile.show_google_avatar === true
+        }
+        : null;
     authState.profileLoaded = true;
     authState.profileUserId = user.id;
     authState.profileError = null;
     syncAuthProfileForm();
     renderAuthArea();
+    refreshAuthAvatars();
     if (typeof window !== "undefined" && window.NihongoRank && typeof window.NihongoRank.onProfileLoaded === "function") {
         window.NihongoRank.onProfileLoaded();
     }
@@ -815,6 +939,7 @@ function resetAuthSessionState() {
     if (typeof window !== "undefined" && window.NihongoRank && typeof window.NihongoRank.onAuthSignedOut === "function") {
         window.NihongoRank.onAuthSignedOut();
     }
+    notifyEconomyAuthSignedOut();
 }
 
 function handleExpiredAuthSession() {
@@ -864,6 +989,7 @@ function handleAuthStateChange(event, session) {
     if (typeof window !== "undefined" && window.NihongoSync && typeof window.NihongoSync.handleAuthSession === "function") {
         window.NihongoSync.handleAuthSession(nextUser);
     }
+    notifyEconomyAuthChanged();
 
     if (event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
         renderAuthArea();
@@ -1138,6 +1264,14 @@ function bindAuthEvents() {
         if (form) form.addEventListener("submit", event => handleAuthUsernameSubmit(scope, event));
         if (input) input.addEventListener("input", () => handleAuthUsernameInput(scope));
     });
+    const showGoogleToggle = byId("profile-show-google-avatar");
+    if (showGoogleToggle) {
+        showGoogleToggle.addEventListener("change", () => {
+            authFormState.profile.showGoogleAvatar = showGoogleToggle.checked;
+            renderAvatarInto(byId("profile-avatar"), authFormState.profile.avatar, showGoogleToggle.checked);
+            setAuthFormError("profile", "");
+        });
+    }
     document.addEventListener("click", handleAuthActionClick);
     document.addEventListener("keydown", handleAuthKeydown, true);
 }
@@ -1203,6 +1337,10 @@ function initAuth() {
             showToast("Gagal memeriksa sesi login. Mode tamu tetap aktif.", "warn");
         });
 }
+
+window.NihongoAuth = {
+    refreshAvatars: refreshAuthAvatars
+};
 
 if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initAuth);

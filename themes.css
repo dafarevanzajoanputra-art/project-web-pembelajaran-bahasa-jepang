@@ -1,0 +1,107 @@
+/* Tema suasana: hanya mengubah tampilan, struktur HTML tetap. */
+.skin-fx { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 40; }
+.skin-fx i { position: absolute; left: var(--x); top: -30px; animation: skin-fall 14s calc(var(--i) * -1.7s) linear infinite; }
+@keyframes skin-fall { to { transform: translate(30px, 110vh) rotate(360deg); } }
+@keyframes skin-rise { to { transform: translateY(-110vh); } }
+@keyframes skin-boom { 0% { transform: scale(0); opacity: .9; } 30% { transform: scale(1); opacity: 0; } 100% { opacity: 0; } }
+body:has(#quiz-screen.active) .skin-fx, body:has(.question-card:not(.hidden)):has(.option-btn) .skin-fx { opacity: .3; }
+@media (prefers-reduced-motion: reduce) { .skin-fx { display: none; } }
+:root[data-skin] .topbar { border-bottom-width: 3px; }
+
+/* ---------- sakura ---------- */
+:root[data-skin="sakura"] { --paper: #fdeef2; --paper-2: #fff8fa; --paper-3: #f8d5e0; --ink: #4a2433; --ink-2: #6d3f50; --ink-3: #8f6675; --red: #b83a62; --red-deep: #8f2547; --line: #f4c6d4; --line-strong: #dc8ea6; }
+:root[data-skin="sakura"][data-theme="dark"] { --paper: #2b1822; --paper-2: #3d2431; --paper-3: #50303f; --ink: #ffe6ee; --ink-2: #e6c2cf; --ink-3: #b8919f; --red: #ff8fb1; --red-deep: #ffb3ca; --line: #5e3848; --line-strong: #8a586c; }
+:root[data-skin="sakura"] .progress-card, :root[data-skin="sakura"] .level-card, :root[data-skin="sakura"] .continue-card, :root[data-skin="sakura"] .mode-card, :root[data-skin="sakura"] .lesson-card, :root[data-skin="sakura"] .question-card, :root[data-skin="sakura"] .result-card, :root[data-skin="sakura"] .shop-card, :root[data-skin="sakura"] .option-btn { background-color: var(--paper-2); background-image: none; }
+
+/* ---------- gakkou ---------- */
+:root[data-skin="gakkou"] { --paper: #24503f; --paper-2: #2c5c49; --paper-3: #1d4033; --ink: #f4f6ee; --ink-2: #dde6d8; --ink-3: #b5c6b6; --red: #ffab96; --red-deep: #ffc4b5; --line: #ffffff33; --line-strong: #ffffff77; }
+:root[data-skin="gakkou"] .progress-card, :root[data-skin="gakkou"] .level-card, :root[data-skin="gakkou"] .continue-card, :root[data-skin="gakkou"] .mode-card, :root[data-skin="gakkou"] .lesson-card, :root[data-skin="gakkou"] .question-card, :root[data-skin="gakkou"] .result-card, :root[data-skin="gakkou"] .shop-card, :root[data-skin="gakkou"] .option-btn { background-color: var(--paper-2); background-image: none; }
+
+/* ---------- washitsu ---------- */
+:root[data-skin="washitsu"] { --paper: #d5cc9d; --paper-2: #f7f1de; --paper-3: #e6ddb8; --ink: #2f2a1c; --ink-2: #4c4530; --ink-3: #6d6448; --red: #9c3027; --red-deep: #74201a; --line: #6b5b3a40; --line-strong: #6b5b3a99; }
+:root[data-skin="washitsu"][data-theme="dark"] { --paper: #25231a; --paper-2: #35311f; --paper-3: #444028; --ink: #f1e9d0; --ink-2: #d3caa9; --ink-3: #a69d7d; --red: #e0695c; --red-deep: #f2948a; --line: #8a765040; --line-strong: #8a765099; }
+:root[data-skin="washitsu"] .progress-card, :root[data-skin="washitsu"] .level-card, :root[data-skin="washitsu"] .continue-card, :root[data-skin="washitsu"] .mode-card, :root[data-skin="washitsu"] .lesson-card, :root[data-skin="washitsu"] .question-card, :root[data-skin="washitsu"] .result-card, :root[data-skin="washitsu"] .shop-card, :root[data-skin="washitsu"] .option-btn { background-color: var(--paper-2); background-image: none; }
+
+/* ---------- matsuri ---------- */
+:root[data-skin="matsuri"] { --paper: #171b45; --paper-2: #252a5e; --paper-3: #32387a; --ink: #fff3df; --ink-2: #e8d9c0; --ink-3: #b9accb; --red: #ff6b5b; --red-deep: #ff9a8d; --line: #f2b54440; --line-strong: #f2b54499; }
+:root[data-skin="matsuri"] .progress-card, :root[data-skin="matsuri"] .level-card, :root[data-skin="matsuri"] .continue-card, :root[data-skin="matsuri"] .mode-card, :root[data-skin="matsuri"] .lesson-card, :root[data-skin="matsuri"] .question-card, :root[data-skin="matsuri"] .result-card, :root[data-skin="matsuri"] .shop-card, :root[data-skin="matsuri"] .option-btn { background-color: var(--paper-2); background-image: none; }
+
+/* ---------- suizokukan ---------- */
+:root[data-skin="suizokukan"] { --paper: #06324f; --paper-2: #0d4668; --paper-3: #125a80; --ink: #e6fbff; --ink-2: #c2e6ee; --ink-3: #8fbccb; --red: #5fe0d0; --red-deep: #9ff0e6; --line: #ffffff2e; --line-strong: #ffffff66; }
+:root[data-skin="suizokukan"] .progress-card, :root[data-skin="suizokukan"] .level-card, :root[data-skin="suizokukan"] .continue-card, :root[data-skin="suizokukan"] .mode-card, :root[data-skin="suizokukan"] .lesson-card, :root[data-skin="suizokukan"] .question-card, :root[data-skin="suizokukan"] .result-card, :root[data-skin="suizokukan"] .shop-card, :root[data-skin="suizokukan"] .option-btn { background-color: var(--paper-2); background-image: none; }
+:root[data-skin="sakura"] body { background-image: linear-gradient(#cfe6fb, transparent 420px); }
+:root[data-skin="sakura"][data-theme="dark"] body { background-image: linear-gradient(#1c1a38, transparent 420px); }
+:root[data-skin="sakura"] .progress-card, :root[data-skin="sakura"] .level-card, :root[data-skin="sakura"] .continue-card, :root[data-skin="sakura"] .mode-card, :root[data-skin="sakura"] .lesson-card, :root[data-skin="sakura"] .question-card, :root[data-skin="sakura"] .result-card, :root[data-skin="sakura"] .shop-card, :root[data-skin="sakura"] .option-btn, :root[data-skin="sakura"] .btn { border-radius: 24px; }
+:root[data-skin="sakura"] .stamp-read { border: 3px dotted var(--red); border-radius: 45% 55% 45% 55%; padding: 6px; }
+:root[data-skin="sakura"] .skin-fx i { width: 11px; height: 14px; background: #f59ab5; border-radius: 80% 0 70% 0; }
+:root[data-skin="gakkou"] body { background-image: none; border-inline: 6px solid #9a6a3a; --font-display: "Zen Kurenaido", cursive; --font-sans: "Zen Kurenaido", "Zen Kaku Gothic New", sans-serif; }
+:root[data-skin="gakkou"] .topbar { border-bottom: 8px solid #9a6a3a; }
+:root[data-skin="gakkou"] .progress-card, :root[data-skin="gakkou"] .level-card, :root[data-skin="gakkou"] .continue-card, :root[data-skin="gakkou"] .mode-card, :root[data-skin="gakkou"] .lesson-card, :root[data-skin="gakkou"] .question-card, :root[data-skin="gakkou"] .result-card, :root[data-skin="gakkou"] .shop-card, :root[data-skin="gakkou"] .option-btn { border-radius: 4px; border-style: dashed; }
+:root[data-skin="gakkou"] .stamp-read { border: 2px solid var(--red); border-radius: 50%; padding: 6px; box-shadow: 0 0 0 3px var(--paper-2), 0 0 0 5px var(--red); }
+:root[data-skin="gakkou"] .skin-fx i { width: 3px; height: 3px; background: #fff9; border-radius: 50%; animation-duration: 24s; }
+:root[data-skin="washitsu"] body { background-image: repeating-linear-gradient(90deg, transparent 0 114px, #4f5b2a 114px 120px), repeating-linear-gradient(0deg, transparent 0 3px, #0000000d 3px 4px); }
+:root[data-skin="washitsu"] .progress-card, :root[data-skin="washitsu"] .level-card, :root[data-skin="washitsu"] .continue-card, :root[data-skin="washitsu"] .mode-card, :root[data-skin="washitsu"] .lesson-card, :root[data-skin="washitsu"] .question-card, :root[data-skin="washitsu"] .result-card, :root[data-skin="washitsu"] .shop-card, :root[data-skin="washitsu"] .option-btn { border-radius: 2px; border-top: 8px solid #5a3d24; border-bottom: 8px solid #5a3d24; }
+:root[data-skin="washitsu"] .app-menu { background: var(--paper-2); border-block: 14px solid #5a3d24; }
+:root[data-skin="washitsu"] .stamp-read { background: #a8342a; border-color: #a8342a; color: #fff6e8; padding: 5px; }
+:root[data-skin="washitsu"] .skin-fx i { width: 5px; height: 18px; background: #4f6b3a99; border-radius: 100% 0; animation-duration: 20s; }
+:root[data-skin="matsuri"] body { background-image: radial-gradient(circle at 50% 0, #ffb34733, transparent 320px); }
+:root[data-skin="matsuri"] .topbar { border-bottom: 10px dotted #e8483b; }
+:root[data-skin="matsuri"] .btn, :root[data-skin="matsuri"] .option-btn { background: #8a4f22; color: #fff8ea; border: 2px solid #4a2708; border-radius: 6px; box-shadow: 0 5px 0 #4a2708; }
+:root[data-skin="matsuri"] .btn-primary { background: #c8372b; }
+:root[data-skin="matsuri"] .option-btn.is-correct { background: #25643f; }
+:root[data-skin="matsuri"] .option-btn.is-wrong { background: #94251d; }
+:root[data-skin="matsuri"] .stamp-read { border-radius: 50%; background: #f2b544; color: #7a1610; padding: 6px; }
+:root[data-skin="matsuri"] .skin-fx i { top: calc(12% + var(--i) * 22%); width: 6px; height: 6px; border-radius: 50%; opacity: 0; box-shadow: 0 -28px #ffd86b, 0 28px #ffd86b, 28px 0 #ff6b6b, -28px 0 #ff6b6b, 20px 20px #7fd, -20px -20px #7fd; animation: skin-boom 7s calc(var(--i) * 2.3s) infinite; }
+:root[data-skin="suizokukan"] body { background-image: linear-gradient(#0b6c8f, #06324f 420px); }
+:root[data-skin="suizokukan"] .progress-card, :root[data-skin="suizokukan"] .level-card, :root[data-skin="suizokukan"] .continue-card, :root[data-skin="suizokukan"] .mode-card, :root[data-skin="suizokukan"] .lesson-card, :root[data-skin="suizokukan"] .question-card, :root[data-skin="suizokukan"] .result-card, :root[data-skin="suizokukan"] .shop-card, :root[data-skin="suizokukan"] .option-btn { border-radius: 18px; box-shadow: inset 0 1px 0 #fff6; }
+:root[data-skin="suizokukan"] .stamp-read { border-radius: 50% 8% 50% 50%; padding: 6px; }
+:root[data-skin="suizokukan"] .skin-fx i { top: auto; bottom: -20px; width: 9px; height: 9px; border: 1px solid #bff; border-radius: 50%; animation-name: skin-rise; }
+:root[data-skin="suizokukan"] .skin-fx i:nth-child(-n+2) { width: 28px; height: 14px; border: 0; background: #ffb36b; clip-path: polygon(0 0,35% 35%,70% 0,100% 50%,70% 100%,35% 65%,0 100%); }
+
+/* kontras tombol utama dan garis tatami */
+:root[data-skin="gakkou"] .btn-primary, :root[data-skin="suizokukan"] .btn-primary { color: #10241f; }
+:root[data-skin="washitsu"] body { background-image: repeating-linear-gradient(0deg, transparent 0 3px, #0000000d 3px 4px); border-inline: 6px solid #4f5b2a; }
+
+/* ---------- Penyesuaian komponen Tahap 4-5 (liga, peringkat, profil) ---------- */
+:root[data-skin] .leaderboard-row,
+:root[data-skin] .my-rank-card,
+:root[data-skin] .rank-rules-card,
+:root[data-skin] .rank-countdown,
+:root[data-skin] .ranked-result {
+    background-color: var(--paper-2);
+    background-image: none;
+}
+:root[data-skin] .leaderboard-row.is-own {
+    background: rgba(197, 154, 74, 0.16);
+    border-color: var(--gold);
+}
+:root[data-skin] .shop-card.is-inactive {
+    background-color: var(--paper);
+}
+:root[data-skin="sakura"] .leaderboard-row,
+:root[data-skin="sakura"] .my-rank-card,
+:root[data-skin="sakura"] .rank-rules-card,
+:root[data-skin="sakura"] .rank-countdown {
+    border-radius: 24px;
+}
+:root[data-skin="gakkou"] .leaderboard-row,
+:root[data-skin="gakkou"] .my-rank-card,
+:root[data-skin="gakkou"] .rank-rules-card,
+:root[data-skin="gakkou"] .rank-countdown {
+    border-radius: 4px;
+    border-style: dashed;
+}
+:root[data-skin="washitsu"] .leaderboard-row,
+:root[data-skin="washitsu"] .my-rank-card,
+:root[data-skin="washitsu"] .rank-rules-card {
+    border-radius: 2px;
+    border-top: 4px solid #5a3d24;
+    border-bottom: 4px solid #5a3d24;
+}
+:root[data-skin="suizokukan"] .leaderboard-row,
+:root[data-skin="suizokukan"] .my-rank-card,
+:root[data-skin="suizokukan"] .rank-rules-card,
+:root[data-skin="suizokukan"] .rank-countdown {
+    border-radius: 18px;
+    box-shadow: inset 0 1px 0 #fff6;
+}

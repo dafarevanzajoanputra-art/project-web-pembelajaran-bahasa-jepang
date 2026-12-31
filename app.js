@@ -29,7 +29,7 @@ const DAILY_VOCAB_KINDS = ["kanji-meaning", "reading-meaning", "meaning-kanji"];
 const SCREEN_IDS = [
     "main-menu-screen", "materi-menu-screen", "materi-content-screen",
     "quiz-menu-screen", "kanji-menu-screen", "quiz-screen", "result-screen",
-    "leaderboard-screen"
+    "leaderboard-screen", "shop-screen", "inventory-screen"
 ];
 const LEVEL_CONFIG = {
     n5: {
@@ -122,7 +122,9 @@ const SCREEN_TITLES = {
     "kanji-menu-screen": "Kuis Kanji — Nihongo Notebook",
     "quiz-screen": "Kuis — Nihongo Notebook",
     "result-screen": "Hasil Kuis — Nihongo Notebook",
-    "leaderboard-screen": "Papan Peringkat — Nihongo Notebook"
+    "leaderboard-screen": "Papan Peringkat — Nihongo Notebook",
+    "shop-screen": "Toko Koin — Nihongo Notebook",
+    "inventory-screen": "Inventaris — Nihongo Notebook"
 };
 const LEVELS = [
     { xp: 0, jp: "初心者", title: "Pemula" },
@@ -410,17 +412,31 @@ function isValidDateKey(value) {
     return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
+function normalizeStreakDayList(list) {
+    return Array.isArray(list)
+        ? Array.from(new Set(list.filter(isValidDateKey))).sort().slice(-STREAK_ACTIVE_DAYS_LIMIT)
+        : [];
+}
+
+function streakDateKeyUtc(key) {
+    const parts = String(key).split("-").map(Number);
+    return Date.UTC(parts[0], parts[1] - 1, parts[2]);
+}
+
+function streakDaysBetween(fromKey, toKey) {
+    if (!isValidDateKey(fromKey) || !isValidDateKey(toKey)) return 0;
+    return Math.round((streakDateKeyUtc(toKey) - streakDateKeyUtc(fromKey)) / 86400000);
+}
+
 function getStreakData() {
     const raw = storageRead(STREAK_KEY, null);
     const data = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-    const activeDays = Array.isArray(data.activeDays)
-        ? Array.from(new Set(data.activeDays.filter(isValidDateKey))).sort().slice(-STREAK_ACTIVE_DAYS_LIMIT)
-        : [];
     return {
         current: Math.max(0, Math.floor(Number(data.current) || 0)),
         longest: Math.max(0, Math.floor(Number(data.longest) || 0)),
         lastActiveDate: isValidDateKey(data.lastActiveDate) ? data.lastActiveDate : null,
-        activeDays: activeDays
+        activeDays: normalizeStreakDayList(data.activeDays),
+        frozenDays: normalizeStreakDayList(data.frozenDays)
     };
 }
 
@@ -429,24 +445,32 @@ function saveStreakData(data) {
         current: Math.max(0, Math.floor(Number(data.current) || 0)),
         longest: Math.max(0, Math.floor(Number(data.longest) || 0)),
         lastActiveDate: isValidDateKey(data.lastActiveDate) ? data.lastActiveDate : null,
-        activeDays: Array.isArray(data.activeDays)
-            ? Array.from(new Set(data.activeDays.filter(isValidDateKey))).sort().slice(-STREAK_ACTIVE_DAYS_LIMIT)
-            : []
+        activeDays: normalizeStreakDayList(data.activeDays),
+        frozenDays: normalizeStreakDayList(data.frozenDays)
     });
 }
 
 function getStreakView(data = getStreakData()) {
     const today = getLocalDateString();
     const yesterday = getYesterdayKey();
+    const frozenDays = normalizeStreakDayList(data.frozenDays);
+    const frozenSet = new Set(frozenDays);
     const future = Boolean(data.lastActiveDate && data.lastActiveDate > today);
-    const alive = data.lastActiveDate === today || data.lastActiveDate === yesterday;
+    const missedYesterdayFrozen = Boolean(data.lastActiveDate
+        && streakDaysBetween(data.lastActiveDate, today) === 2
+        && frozenSet.has(yesterday));
+    const alive = data.lastActiveDate === today
+        || data.lastActiveDate === yesterday
+        || missedYesterdayFrozen;
     return {
         ...data,
+        frozenDays: frozenDays,
         longest: Math.max(data.longest, data.current),
         today: today,
         yesterday: yesterday,
         future: future,
         activeToday: data.lastActiveDate === today,
+        missedYesterdayFrozen: missedYesterdayFrozen,
         displayCurrent: future ? data.current : alive ? data.current : 0
     };
 }
@@ -472,6 +496,58 @@ function recordStreakXp(amount) {
     if (nextXp >= STREAK_XP_THRESHOLD) registerActiveDay();
 }
 
+let streakFreezePending = false;
+
+function isSignedInUser() {
+    return Boolean(typeof authState !== "undefined" && authState && authState.session && authState.session.user);
+}
+
+function streakFreezeFailureText(reason) {
+    switch (reason) {
+        case "freeze_habis":
+            return "Streak putus karena kamu tidak punya Streak Freeze. Streak dimulai lagi dari 1.";
+        case "network":
+            return "Streak putus karena tidak bisa terhubung ke server untuk memakai Streak Freeze. Streak dimulai lagi dari 1.";
+        case "auth":
+            return "Streak putus karena sesi login berakhir, jadi Streak Freeze tidak terpakai. Streak dimulai lagi dari 1.";
+        case "unavailable":
+            return "Streak putus karena Streak Freeze belum tersedia di server. Streak dimulai lagi dari 1.";
+        case "tanggal_tidak_valid":
+            return "Streak putus karena tanggal perangkat tidak cocok dengan waktu server, jadi Streak Freeze tidak terpakai. Streak dimulai lagi dari 1.";
+        default:
+            return "Streak putus karena Streak Freeze gagal dipakai. Streak dimulai lagi dari 1.";
+    }
+}
+
+function completeStreakDay(options = {}) {
+    const data = getStreakData();
+    const today = getLocalDateString();
+    const yesterday = getYesterdayKey();
+    if (data.lastActiveDate && data.lastActiveDate > today) return false;
+    if (data.lastActiveDate === today) return false;
+
+    const previousDisplay = getStreakView(data).displayCurrent;
+    const gapDays = data.lastActiveDate ? streakDaysBetween(data.lastActiveDate, today) : 0;
+    const freezeDate = isValidDateKey(options.freezeDate) ? options.freezeDate : null;
+    if (freezeDate && freezeDate === yesterday && !data.frozenDays.includes(freezeDate)) {
+        data.frozenDays.push(freezeDate);
+        data.frozenDays = normalizeStreakDayList(data.frozenDays);
+    }
+    const continues = gapDays === 1
+        || (gapDays === 2 && (data.frozenDays.includes(yesterday) || freezeDate === yesterday));
+    data.current = continues ? data.current + 1 : 1;
+    data.longest = Math.max(data.longest, data.current);
+    data.lastActiveDate = today;
+    if (!data.activeDays.includes(today)) data.activeDays.push(today);
+    data.activeDays = normalizeStreakDayList(data.activeDays);
+    saveStreakData(data);
+    notifySync("noteProgressChanged");
+
+    if (data.current > previousDisplay) showStreakPopup(data.current);
+    renderStreak();
+    return true;
+}
+
 function registerActiveDay() {
     const today = getLocalDateString();
     const yesterday = getYesterdayKey();
@@ -480,19 +556,58 @@ function registerActiveDay() {
     // Jam perangkat mundur: data dari "masa depan" dibiarkan utuh.
     if (data.lastActiveDate && data.lastActiveDate > today) return false;
     if (data.lastActiveDate === today) return false;
+    if (streakFreezePending) return false;
 
-    const previousDisplay = getStreakView(data).displayCurrent;
-    data.current = data.lastActiveDate === yesterday ? data.current + 1 : 1;
-    data.longest = Math.max(data.longest, data.current);
-    data.lastActiveDate = today;
-    if (!data.activeDays.includes(today)) data.activeDays.push(today);
-    data.activeDays = data.activeDays.filter(isValidDateKey).sort().slice(-STREAK_ACTIVE_DAYS_LIMIT);
-    saveStreakData(data);
-    notifySync("noteProgressChanged");
+    const gapDays = data.lastActiveDate ? streakDaysBetween(data.lastActiveDate, today) : 0;
+    const exactlyOneMissed = gapDays === 2;
+    const missedTwoOrMore = gapDays >= 3;
+    const alreadyFrozenYesterday = exactlyOneMissed && data.frozenDays.includes(yesterday);
+    const economy = typeof NihongoEconomy !== "undefined" && NihongoEconomy ? NihongoEconomy : null;
 
-    if (data.current > previousDisplay) showStreakPopup(data.current);
-    renderStreak();
-    return true;
+    if (exactlyOneMissed && !alreadyFrozenYesterday && economy
+        && typeof economy.canUseStreakFreeze === "function" && economy.canUseStreakFreeze()
+        && typeof economy.useStreakFreeze === "function") {
+        streakFreezePending = true;
+        Promise.resolve()
+            .then(() => economy.useStreakFreeze(yesterday))
+            .then(result => {
+                streakFreezePending = false;
+                if (getLocalDateString() !== today) return;
+                const latest = getStreakData();
+                if (latest.lastActiveDate && latest.lastActiveDate >= today) return;
+                if (result && result.ok) {
+                    const freezeDate = isValidDateKey(result.freezeDate) ? result.freezeDate : yesterday;
+                    const todayKey = getLocalDateString();
+                    if (freezeDate !== yesterday) {
+                        completeStreakDay();
+                        showToast(streakFreezeFailureText("tanggal_tidak_valid"), "warn");
+                        return;
+                    }
+                    completeStreakDay({ freezeDate: freezeDate });
+                    showToast("Streak Freeze menyelamatkan apimu!", "success");
+                } else {
+                    completeStreakDay();
+                    showToast(streakFreezeFailureText(result && result.reason), "warn");
+                }
+            })
+            .catch(() => {
+                streakFreezePending = false;
+                if (getLocalDateString() !== today) return;
+                const latest = getStreakData();
+                if (latest.lastActiveDate && latest.lastActiveDate >= today) return;
+                completeStreakDay();
+                showToast(streakFreezeFailureText("network"), "warn");
+            });
+        return true;
+    }
+
+    if (missedTwoOrMore && data.current > 0 && isSignedInUser()) {
+        completeStreakDay();
+        showToast("Kamu melewatkan 2 hari atau lebih, jadi Streak Freeze tidak terpakai. Streak dimulai lagi dari 1.", "info");
+        return true;
+    }
+
+    return completeStreakDay();
 }
 
 function renderStreak() {
@@ -516,17 +631,20 @@ function renderStreakPanel(view = getStreakView()) {
     if (!panel) return;
 
     const activeDays = new Set(view.activeDays);
+    const frozenDays = new Set(Array.isArray(view.frozenDays) ? view.frozenDays : []);
     const now = new Date();
     const dayCells = [];
     for (let offset = 6; offset >= 0; offset--) {
         const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
         const key = getLocalDateString(date);
         const active = activeDays.has(key);
+        const frozen = !active && frozenDays.has(key);
         const isToday = key === view.today;
+        const marker = active ? "✓" : frozen ? "❄" : "·";
         dayCells.push(`
-            <span class="streak-day${active ? " is-active" : ""}${isToday ? " is-today" : ""}" title="${key}">
+            <span class="streak-day${active ? " is-active" : ""}${frozen ? " is-frozen" : ""}${isToday ? " is-today" : ""}" title="${key}${frozen ? " · dilindungi Streak Freeze" : ""}">
                 <b>${STREAK_WEEKDAYS[date.getDay()]}</b>
-                <i aria-hidden="true">${active ? "✓" : "·"}</i>
+                <i aria-hidden="true">${marker}</i>
                 <small>${date.getDate()}</small>
             </span>
         `);
@@ -545,6 +663,14 @@ function renderStreakPanel(view = getStreakView()) {
     } else {
         message = "Belum ada api hari ini. Selesaikan satu kuis atau kumpulkan 20 XP untuk menyalakannya.";
     }
+
+    const freezeCount = typeof NihongoEconomy !== "undefined" && NihongoEconomy
+        && typeof NihongoEconomy.getFreezeCount === "function"
+        ? NihongoEconomy.getFreezeCount()
+        : 0;
+    const freezeNote = freezeCount > 0
+        ? `Kamu punya <b>${freezeCount}</b> Streak Freeze. Dipakai otomatis saat melewatkan tepat 1 hari; tidak berlaku jika melewatkan 2 hari atau lebih.`
+        : "Belum punya Streak Freeze. Beli di Toko Koin untuk melindungi streak saat melewatkan tepat 1 hari.";
 
     let rule;
     if (view.activeToday) {
@@ -570,6 +696,7 @@ function renderStreakPanel(view = getStreakView()) {
                 <span>streak terpanjang</span>
             </div>
         </div>
+        <p class="streak-freeze-info" id="streak-freeze-info">Streak Freeze: <b>${freezeCount}</b> · ${freezeNote}</p>
         <div class="streak-week" aria-label="7 hari terakhir">${dayCells.join("")}</div>
         <p class="streak-message">${message}</p>
         <p class="streak-rule">${rule}</p>
@@ -606,6 +733,125 @@ function showStreakPopup(days) {
     popup.classList.add("is-visible");
     window.clearTimeout(streakPopupTimer);
     streakPopupTimer = window.setTimeout(() => popup.classList.remove("is-visible"), 3200);
+}
+
+/* ---------- Menu aplikasi (topbar) ---------- */
+
+const APP_MENU_KEEP_OPEN_ACTIONS = new Set([
+    "toggle-furigana",
+    "toggle-sound",
+    "toggle-theme",
+    "toggle-streak",
+    "close-streak"
+]);
+
+function isAppMenuOpen() {
+    const menu = byId("app-menu");
+    return Boolean(menu && !menu.classList.contains("hidden"));
+}
+
+function syncMenuToggleLabel() {
+    const toggle = byId("menu-toggle-btn");
+    if (!toggle) return;
+    const open = isAppMenuOpen();
+    const alert = toggle.classList.contains("has-sync-alert");
+    const syncState = toggle.dataset.syncState || "idle";
+    let label = open ? "Tutup menu" : "Buka menu";
+    if (!open && alert) {
+        label += syncState === "offline" ? ", status offline" : ", sinkronisasi gagal";
+    }
+    toggle.setAttribute("aria-label", label);
+    toggle.title = open ? "Tutup menu" : (alert ? "Menu — perlu perhatian" : "Menu");
+}
+
+function renderMenuStatus(stats = getLearnerStats()) {
+    const levelEl = byId("menu-xp-level");
+    const xpEl = byId("menu-xp-value");
+    if (levelEl) levelEl.textContent = `Level ${stats.levelIndex + 1} · ${stats.level.title}`;
+    if (xpEl) xpEl.textContent = `${stats.xp} XP`;
+}
+
+function getAppMenuFocusable() {
+    const menu = byId("app-menu");
+    if (!menu) return [];
+    return Array.from(menu.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+        .filter(element => !element.disabled
+            && !element.classList.contains("hidden")
+            && element.getClientRects().length > 0);
+}
+
+function trapAppMenuFocus(event) {
+    const menu = byId("app-menu");
+    if (!menu) return;
+    const focusable = getAppMenuFocusable();
+    if (!focusable.length) {
+        event.preventDefault();
+        menu.focus({ preventScroll: true });
+        return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey) {
+        if (active === first || active === menu || !menu.contains(active)) {
+            event.preventDefault();
+            last.focus({ preventScroll: true });
+        }
+    } else if (active === last) {
+        event.preventDefault();
+        first.focus({ preventScroll: true });
+    }
+}
+
+function openAppMenu() {
+    const toggle = byId("menu-toggle-btn");
+    const menu = byId("app-menu");
+    const backdrop = byId("app-menu-backdrop");
+    if (!toggle || !menu || !menu.classList.contains("hidden")) return;
+    renderMenuStatus();
+    renderStreak();
+    menu.classList.remove("hidden");
+    if (backdrop) backdrop.classList.remove("hidden");
+    toggle.setAttribute("aria-expanded", "true");
+    document.body.classList.add("menu-open");
+    syncMenuToggleLabel();
+    requestAnimationFrame(() => {
+        if (isAppMenuOpen()) menu.focus({ preventScroll: true });
+    });
+}
+
+function closeAppMenu({ restoreFocus = false } = {}) {
+    const menu = byId("app-menu");
+    const toggle = byId("menu-toggle-btn");
+    const backdrop = byId("app-menu-backdrop");
+    if (!menu || menu.classList.contains("hidden")) return;
+    const focusWasInside = menu.contains(document.activeElement);
+    closeStreakPanel();
+    menu.classList.add("hidden");
+    if (backdrop) backdrop.classList.add("hidden");
+    if (toggle) toggle.setAttribute("aria-expanded", "false");
+    document.body.classList.remove("menu-open");
+    syncMenuToggleLabel();
+    if (toggle && (restoreFocus || focusWasInside)) {
+        toggle.focus({ preventScroll: true });
+    }
+}
+
+function toggleAppMenu() {
+    if (isAppMenuOpen()) {
+        closeAppMenu({ restoreFocus: true });
+        return;
+    }
+    playSfx("click");
+    openAppMenu();
+}
+
+function setMenuSyncAlert(alert, status = "idle") {
+    const toggle = byId("menu-toggle-btn");
+    if (!toggle) return;
+    toggle.classList.toggle("has-sync-alert", Boolean(alert));
+    toggle.dataset.syncState = alert ? status : "idle";
+    syncMenuToggleLabel();
 }
 
 /* ---------- Data kanji dari materi ---------- */
@@ -879,6 +1125,7 @@ function isQuizActive() {
 
 function showScreen(id) {
     if (!SCREEN_IDS.includes(id)) return;
+    if (isAppMenuOpen()) closeAppMenu();
     if (id !== "main-menu-screen" && !history.state?.inApp) history.pushState({ inApp: true }, "");
     SCREEN_IDS.forEach(screenId => {
         const screen = byId(screenId);
@@ -891,6 +1138,7 @@ function showScreen(id) {
         ? `Nihongo Notebook — Belajar ${getLevelConfig().label}`
         : (SCREEN_TITLES[id] || document.title);
     window.scrollTo(0, 0);
+    renderMenuStatus();
 
     if (id !== "quiz-screen" && id !== "result-screen") {
         const heading = byId(id)?.querySelector("h1");
@@ -902,6 +1150,9 @@ function showScreen(id) {
 
     if (typeof NihongoRank !== "undefined" && NihongoRank && typeof NihongoRank.onScreenChange === "function") {
         NihongoRank.onScreenChange(id);
+    }
+    if (typeof NihongoEconomy !== "undefined" && NihongoEconomy && typeof NihongoEconomy.onScreenChange === "function") {
+        NihongoEconomy.onScreenChange(id);
     }
 }
 
@@ -1008,6 +1259,7 @@ function syncSoundButtons() {
     const enabled = getSettings().sound;
     document.querySelectorAll('[data-action="toggle-sound"]').forEach(button => {
         button.setAttribute("aria-pressed", String(enabled));
+        button.setAttribute("aria-label", enabled ? "Matikan suara" : "Nyalakan suara");
         button.setAttribute("title", enabled ? "Matikan suara" : "Nyalakan suara");
     });
 }
@@ -1511,6 +1763,7 @@ function renderMain() {
     renderModeMeta(stats);
     renderDailyChallenge("daily-home");
     renderStreak();
+    renderMenuStatus(stats);
     syncSoundButtons();
     syncTheme();
     syncFuriganaButtons();
@@ -3272,7 +3525,7 @@ function requestReset() {
         openModal({
             kicker: `RESET PROGRES ${levelLabel}`,
             title: `Hapus progres ${levelLabel} di perangkat ini dan cloud?`,
-            message: `Materi yang sudah dibaca, skor terbaik (termasuk kanji), riwayat lanjutkan, bonus tantangan harian level ${levelLabel}, dan streak harian akan dihapus dari perangkat ini DAN dari salinan cloud akunmu. Progres level lain tidak tersentuh. Pengaturan suara, tema, furigana, dan mode tampilan materi tetap disimpan. Tindakan ini tidak bisa dibatalkan.`,
+            message: `Materi yang sudah dibaca, skor terbaik (termasuk kanji), riwayat lanjutkan, bonus tantangan harian level ${levelLabel}, dan streak harian akan dihapus dari perangkat ini DAN dari salinan cloud akunmu. Progres level lain tidak tersentuh. Koin, inventaris, dan perlengkapan (frame, tema, Streak Freeze) tetap aman dan tidak ikut terhapus. Pengaturan suara, tema, furigana, dan mode tampilan materi tetap disimpan. Tindakan ini tidak bisa dibatalkan.`,
             confirmText: "Reset di perangkat ini DAN di cloud",
             danger: true,
             onConfirm: () => runReset(true)
@@ -3283,7 +3536,7 @@ function requestReset() {
     openModal({
         kicker: `RESET PROGRES ${levelLabel}`,
         title: `Hapus progres ${levelLabel}?`,
-        message: `Materi yang sudah dibaca, skor terbaik (termasuk kanji), riwayat lanjutkan, dan bonus tantangan harian level ${levelLabel} akan dihapus. Streak harian ikut direset. Progres level lain tidak tersentuh. Pengaturan suara, tema, furigana, dan mode tampilan materi tetap disimpan. Tindakan ini tidak bisa dibatalkan.`,
+        message: `Materi yang sudah dibaca, skor terbaik (termasuk kanji), riwayat lanjutkan, dan bonus tantangan harian level ${levelLabel} akan dihapus. Streak harian ikut direset. Progres level lain tidak tersentuh. Koin, inventaris, dan perlengkapan (frame, tema, Streak Freeze) tetap aman dan tidak ikut terhapus. Pengaturan suara, tema, furigana, dan mode tampilan materi tetap disimpan. Tindakan ini tidak bisa dibatalkan.`,
         confirmText: "Hapus progres",
         danger: true,
         onConfirm: () => runReset(false)
@@ -3293,10 +3546,27 @@ function requestReset() {
 document.addEventListener("click", event => {
     if (!event.target.closest(".streak-wrap")) closeStreakPanel();
     const trigger = event.target.closest("[data-action]");
+    const action = trigger ? trigger.dataset.action : null;
+
+    if (isAppMenuOpen()) {
+        const insideMenu = Boolean(event.target.closest("#app-menu"));
+        const onMenuToggle = Boolean(event.target.closest("#menu-toggle-btn"));
+        if (!insideMenu && !onMenuToggle) {
+            closeAppMenu();
+        } else if (insideMenu && trigger && !APP_MENU_KEEP_OPEN_ACTIONS.has(action)) {
+            closeAppMenu();
+        }
+    }
+
     if (!trigger) return;
 
-    const action = trigger.dataset.action;
     switch (action) {
+        case "toggle-menu":
+            toggleAppMenu();
+            break;
+        case "close-menu":
+            closeAppMenu({ restoreFocus: true });
+            break;
         case "home":
             playSfx("click");
             goHome();
@@ -3396,6 +3666,22 @@ document.addEventListener("click", event => {
             closeStreakPanel();
             byId("streak-btn")?.focus();
             break;
+        case "open-shop":
+            playSfx("click");
+            if (typeof NihongoEconomy !== "undefined" && NihongoEconomy && typeof NihongoEconomy.openShop === "function") {
+                NihongoEconomy.openShop();
+            } else {
+                showScreen("shop-screen");
+            }
+            break;
+        case "open-inventory":
+            playSfx("click");
+            if (typeof NihongoEconomy !== "undefined" && NihongoEconomy && typeof NihongoEconomy.openInventory === "function") {
+                NihongoEconomy.openInventory();
+            } else {
+                showScreen("inventory-screen");
+            }
+            break;
         case "open-reset":
             requestReset();
             break;
@@ -3434,6 +3720,19 @@ function handleGlobalKeydown(event) {
         event.preventDefault();
         closeStreakPanel();
         byId("streak-btn")?.focus();
+        return;
+    }
+
+    if (isAppMenuOpen()) {
+        if (event.key === "Escape") {
+            event.preventDefault();
+            closeAppMenu({ restoreFocus: true });
+            return;
+        }
+        if (event.key === "Tab") {
+            trapAppMenuFocus(event);
+            return;
+        }
         return;
     }
 
